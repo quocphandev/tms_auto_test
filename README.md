@@ -24,6 +24,7 @@ Batch (theo lịch 18:00 / 04:00, hoặc chạy tay từ thư mục gốc):
 
 ## Tài liệu
 
+- `docs/TONG_QUAN.md` — **đọc đầu tiên**: chạy tay, chạy batch (tự động/thủ công), cấu hình bắt buộc, luồng, input/output
 - `docs/HUONG_DAN.md` — hướng dẫn đầy đủ: A) người mới (cài đặt, chạy thử, batch, Slack, sự cố) · B) test tay một ticket · C) tham chiếu lệnh slash/agent/file
 - `docs/QUY_TRINH_BATCH.md` — quy trình batch (đọc mục "Cập nhật 30/11/2026" đầu tiên)
 - `docs/CAU_TRUC_THU_MUC.md` — sơ đồ thư mục, quy ước lưu bằng chứng
