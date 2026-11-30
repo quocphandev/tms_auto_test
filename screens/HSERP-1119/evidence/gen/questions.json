@@ -1,0 +1,16 @@
+{
+ "questions": [
+  {
+   "tc": "TC_HOME_005",
+   "problem": "Note của Sheet: bộ chọn tuần ở header (GNB) không áp dụng cho khu vực cá nhân, chưa rõ tuần dùng cho khu vực nào nên không có tiêu chí PASS/FAIL (기준 확인).",
+   "tried": "Chưa viết script; chỉ đọc Sheet, không đủ tiêu chí để kết luận.",
+   "need": "Chốt kỳ vọng: 1) chỉ cần kiểm 3 thẻ + danh sách + lịch hôm nay không đổi khi đổi tuần; 2) tuần áp dụng cho khu vực khác (ghi rõ khu vực); __MANUAL__ = để làm tay."
+  },
+  {
+   "tc": "TC_HOME_028",
+   "problem": "Ca cần tài khoản QA không có công việc/báo cáo/lịch/cuộc họp nào; trong số tài khoản .env (hien, trang, hoangnhat, phong, phong2, qatest02) chưa biết tài khoản nào trống (hien có 210 mục).",
+   "tried": "Chỉ đăng nhập hien để dò màn; không dùng tài khoản khác để tránh đoán.",
+   "need": "Cho biết tên tài khoản trong .env không có dữ liệu (vd QATEST02) hoặc trả lời __MANUAL__ để làm tay."
+  }
+ ]
+}

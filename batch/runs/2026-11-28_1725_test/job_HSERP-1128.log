@@ -1,0 +1,62 @@
+HSERP-1128 — bằng chứng lưu ở C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\e2e\evidence\HSERP-1128\runs\2026-11-28_1925_auto
+>>> Tự đăng nhập bằng tài khoản HIEN trong .env (không in mật khẩu).
+
+>>> Đang tự điền form đăng nhập bằng tài khoản trong .env (không in mật khẩu).
+
+>>> Hãy ĐĂNG NHẬP trong cửa sổ trình duyệt vừa mở (chờ tối đa 300s).
+>>> Script không nhập mật khẩu. Đăng nhập xong nó tự chạy tiếp.
+
+Đăng nhập: {'userId': 666, 'name': 'hien', 'role': 'USER'}
+
+    [ss] C001_01_overview.png
+  ✓ TC_FUP_001 [PASS] UI tổng thể: 5 thẻ, bộ lọc, bảng 7 cột, 총 N건 {'missing_cards': [], 'missing_filters': [], 'search_box': True, 'missing_columns': [], 'headers': ['', '회의명', '회의일자', '작성자', '참석자', '후속조치 업무', '상태', '총 32건'], 'total_visible': True, 'note': "Cột '등록' (nút +) và khớp Figma xem ảnh C001_01"}
+    [ss] C002_01_expanded.png
+  ✓ TC_FUP_002 [PASS] Số dòng con = số '후속조치 N건' {'meeting': 'meeting minutes', 'expected_children': 1, 'children_found': 1, 'late_format_seen': False, 'note': "Dòng con nhận diện bằng ký tự '↳' ở đầu dòng; nếu app dùng icon khác thì kids=0. Định dạng trễ hạn YY.MM.DD(D+n) chỉ ghi nhận nếu có task trễ"}
+  ✓ TC_FUP_003 [PASS] Ngày họp giảm dần (so chuỗi YYYY.MM.DD) {'inversions': 0, 'first': ['2026.11.27', '2026.11.27', '2026.11.26', '2026.11.26', '2026.11.26'], 'note': 'Thứ tự 2 (giờ bắt đầu) không hiển thị nên không kiểm; cặp cùng ngày mà tên giảm dần (tham khảo, có thể do giờ khác): []'}
+    [ss] C004_01_week_picker.png
+    [ss] C004_02_week4.png
+  ✓ TC_FUP_004 [PASS] Chọn tuần -> chỉ họp trong tuần (gồm 2 đầu); thẻ và 총 N건 cập nhật cùng lúc {'week_before_total': 32, 'week4_total': 4, 'cards': {'참여 회의': 4, '후속조치 업무': 4, '진행중': 0, '지연': 1, '완료': 0}, 'dates': ['2026.11.18', '2026.11.20', '2026.11.22'], 'all_dates_in_16_22': True, 'options': ['선택된 기간', '2026년 11월 5주차', '11.23 ~ 11.29', '빠른 선택', '이번주', '11.23 ~ 11.29', '지난주', '11.16 ~ 11.22', '다음주', '12.01 ~ 12.06', '1주차', '11.01 ~ 11.01'], 'note': 'Chỉ kiểm tuần 4 (16–22/11); tuần có cuộc họp ngày biên (Thứ Hai/Chủ Nhật) và tuần rỗng chạy tay'}
+    [ss] C005_01_keyword.png
+    [ss] C005_02_no_match.png
+  ✓ TC_FUP_005 [PASS] Từ khoá khớp -> chỉ thấy họp chứa từ khoá; từ khoá lạ -> trống {'keyword': 'me', 'rows': 2, 'not_containing': [], 'empty_state_ok': True, 'note': 'Nhấn Enter để tra cứu; nếu app chỉ nhận nút 조회 thì ca có thể BLOCKED/FAIL giả — xem ảnh'}
+    [ss] C006_01_type_dropdown.png
+    [ss] C006_filter_회의.png
+    [ss] C006_filter_임원회의.png
+  ✓ TC_FUP_006 [PASS] Dropdown 회의 유형 có 전체/회의/임원회의 và lọc đúng loại {'options': ['전체', '임원회의', '회의'], 'missing_options': [], 'mismatches': {}, 'counts': {'회의': {'rows': 10, 'total': 29}, '임원회의': {'rows': 3, 'total': 3}}, 'note': '기준 확인: màn thật hiện 회의 / 임원회의, testcase ghi 일반 / 임원 (Sheet vòng 2 đã ghi nhận)'}
+    [ss] C007_01_writer_dropdown.png
+    [ss] C007_02_filtered.png
+  ✓ TC_FUP_007 [PASS] Dropdown Người soạn: có ô tìm, lọc đúng người {'picked': '석현(한성ERP프로젝트)', 'search_box': True, 'rows': 2, 'total': 2, 'other_writers': [], 'note': 'Tìm theo tên/tên team trong ô tìm của dropdown chạy tay; ở đây chỉ kiểm chọn 1 người rồi 조회'}
+    [ss] C008_01_status_dropdown.png
+  ✓ TC_FUP_008 [PASS] Dropdown 업무 상태 đủ 7 giá trị TMS {'options': ['전체', '해야 할 일', '진행중', '완료', '보류', '반려', '제외'], 'missing': [], 'note': "Phần lọc 'chỉ hiện họp có việc ở trạng thái đó' + dòng con hiện tất cả hay chỉ task khớp (sheet đang hỏi PM) chạy tay"}
+    [ss] C009_01_after_reset.png
+  ✓ TC_FUP_009 [PASS] 초기화 xoá điều kiện, tra cứu lại về mặc định {'total_before': 32, 'total_after': 32, 'search_box_value': '', 'note': 'Chỉ kiểm điều kiện tên họp; kết hợp loại/người soạn/trạng thái chạy tay'}
+  ✓ TC_FUP_010 [PASS] Định dạng '-', 'A', 'A, B', 'A, B 외 N명' (chỉ kiểm mẫu chữ) {'checked': 10, 'bad_format': [], 'sample': ['hien', '-', '석현, Nhat (광일)', 'HSFOOD1'], 'note': "Đúng số N, thứ tự theo đăng ký, một dòng + '…', không avatar: cần đối chiếu dữ liệu — chạy tay"}
+    [ss] C011_01_popover.png
+  ✗ TC_FUP_011 [FAIL] Popover '참석자 {n}명' + danh sách Tên(Tổ chức) {'meeting': '[hien] R1124 FUP C 참석3', 'opened_by': 'hover', 'title_found': '참석자 (3)명', 'popover_text': '참석자 (3)명 | Nhat (광일)(한성ERP프로젝트) | Q | QA_TEST_TC09(유통1팀) | T | TMS_ADMIN(부서)', 'note': "Sheet/Figma: tiêu đề '참석자 3명' (không có ngoặc). Thanh cuộn khi >5 người chưa kiểm (thiếu dữ liệu)"}
+  ✓ TC_FUP_012 [PASS] 작성자 chuỗi >10 ký tự bị cắt thành 10 + '...' {'samples': ['hien(한성ERP…', 'hien(한성ERP…', '석\n석현(한성ERP프로…', 'hien(한성ERP…'], 'truncated_seen': 10, 'too_long': [], 'note': 'Tooltip khi hover bản bị cắt chạy tay; nếu không có chuỗi dài nào trong tuần thì ca chưa được kiểm thật'}
+    [ss] C013_01_scrolled.png
+  ✗ TC_FUP_013 [FAIL] Tải 20 họp/lần, cuộn tải thêm tới đủ '총 N건' {'total': 32, 'row_counts_by_scroll': [10, 20, 30, 32, 32], 'api_calls_initial': ['/api/notifications/summary', '/api/auth/login', '/api/notifications/stream', '/api/meeting-follow-ups/authors?from=2026-11-23&to=2026-11-29&page=0&size=100', '/api/meeting-follow-ups/summary?from=2026-11-23&to=2026-11-29', '/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=0&size=10'], 'api_calls_after': ['/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=1&size=10', '/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=2&size=10', '/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=3&size=10'], 'note': "Giữ trạng thái mở rộng/vị trí cuộn và việc 'không gọi API thừa' cần trace/network — chạy tay. Nếu first != 20, xem api_calls để biết page size thật (spec: 20)"}
+    [ss] C014_01_after_click.png
+  ✓ TC_FUP_014 [PASS] Click dòng họp -> màn chi tiết biên bản IWS; Back về lại {'url_changed': True, 'back_to_followup': True, 'from_url': 'https://d36zje9iki0bfb.cloudfront.net/follow-up', 'note': "'Không sửa biên bản trực tiếp ở màn này' và quyền IWS xem ảnh C014_01 — chạy tay"}
+    [ss] C015_01_preview.png
+  ✓ TC_FUP_015 [PASS] Click icon biên bản -> side modal xem trước, không chuyển trang {'url_unchanged': True, 'modal_text_len': 146, 'modal_text': '회의록 미리보기 | 회의명 | meeting minutes | 회의일시 | 26.11.27 | 작성자 | hien(한성ERP프로젝트) | 참석자 | hien(한성ERP프로젝트) | 회의록 내용 | 1. 주요 논의사항 | new test | 2. 후속조치 | 닫기', 'note': 'Xem ảnh C015_01 đối chiếu nội dung xem trước với biên bản gốc'}
+    [ss] C016_01_task_detail.png
+  ✓ TC_FUP_016 [PASS] Click dòng con (loại việc của tôi) -> chi tiết TMS đúng task {'task': 'MY TASK - MEETING MINUTES', 'url_changed': True, 'url_after': '/follow-up?task=2253', 'new_text': '업무 상세 | 업무 상세를 확인하고 수정합니다. | 내 업무 | 담당자 | 미지정 | 시작일 | 기한 | 실제 완료일 | 진행률 | 0/1 완료(0%) | 해야 할 일 | 설명 | sub- meeting minutes | 해야 할 일 | 첨부파일(최대 500MB) | 공개 범위 | 전체', 'note': 'Chỉ kiểm 1 dòng con. Dòng con 협업 업무, task con, quyền sửa/chỉ xem trong chi tiết chạy tay'}
+  ✓ TC_FUP_024 [PASS] Màn không có nút sửa/xóa (bước 1) {'edit_delete_buttons': [], 'note': 'Bước 2-3 (xóa task ở TMS / biên bản ở IWS rồi tra cứu lại) ghi dữ liệu — chạy tay'}
+  ✓ TC_FUP_025 [PASS] Thẻ tóm tắt khớp danh sách (suy luận từ cột Expected) {'cards': {'참여 회의': 32, '후속조치 업무': 6, '진행중': 0, '지연': 0, '완료': 1}, 'total': 32, 'followup_sum_in_table': 4, 'all_rows_loaded': False, 'checks': {'참여 회의 == 총 N건': True, '진행중+지연+완료 ≤ 후속조치 업무': True}, 'note': 'Định nghĩa thẻ chưa có trong spec (sheet note) — FAIL cần hỏi PM trước khi báo lỗi. Nếu chưa tải hết dòng (cuộn vô hạn) thì bỏ kiểm tổng 후속조치'}
+  · TC_FUP_017 [SKIP] Đăng ký việc sau họp {'note': 'tạo việc TMS thật — chạy tay'}
+  · TC_FUP_018 [SKIP] Hủy đăng ký việc sau họp {'note': 'phụ thuộc 017'}
+  · TC_FUP_019 [SKIP] Đổi trạng thái ngay trên danh sách {'note': 'ghi dữ liệu + cần 2 vai trò'}
+  · TC_FUP_020 [SKIP] Quyền xem cuộc họp và việc sau họp {'note': "cần dữ liệu quyền riêng; chờ confirm 'N건' có tính Z"}
+  · TC_FUP_021 [SKIP] Phạm vi xem — user thường {'note': "bước 3 trong sheet còn '???'"}
+  · TC_FUP_022 [SKIP] Phạm vi xem — Admin {'note': 'chờ trang Phân quyền (Q&A #29)'}
+  · TC_FUP_023 [SKIP] Phạm vi xem — System Admin {'note': 'chờ trang Phân quyền (Q&A #29); cần tài khoản riêng'}
+
+================ TỔNG KẾT HSERP-1128 ================
+  PASS     16
+  FAIL     2
+  BLOCKED  0
+  SKIP     7
+
+  Kết quả: C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\e2e\evidence\HSERP-1128\runs\2026-11-28_1925_auto\data\results.json
+  Trace:   npx playwright show-trace "C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\e2e\evidence\HSERP-1128\runs\2026-11-28_1925_auto\trace\trace.zip"

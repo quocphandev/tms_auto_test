@@ -1,0 +1,333 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo cáo HSERP-1128</title><style>
+:root{
+  --bg:#f7f6f4; --surface:#ffffff; --fg:#1d2330; --muted:#5d6678; --line:#e3e1dc; --red:#d11a2a;
+  --pass:#1e7a46; --pass-bg:#e4f3ea; --part:#8a5a00; --part-bg:#fbf0d9; --diff:#2c5aa0; --diff-bg:#e3ecf8; --sus:#a8460e; --sus-bg:#fbe7da; --fail:#a3141b; --fail-bg:#fbe0e1; --man:#4b5563; --man-bg:#e8eaee;
+  --font-body:"Inter","Segoe UI","Malgun Gothic",system-ui,sans-serif; --font-head:"Space Grotesk","Inter","Segoe UI",system-ui,sans-serif; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#14171d; --surface:#1b1f27; --fg:#e8eaf0; --muted:#9aa3b5; --line:#2b313c; --red:#ff4d5a;
+  --pass:#6fd69b; --pass-bg:#173a28; --part:#f0c46a; --part-bg:#3b2f12; --diff:#8db4f0; --diff-bg:#1b2d4a; --sus:#f3a074; --sus-bg:#40251a; --fail:#ff8d92; --fail-bg:#44181b; --man:#b6bdca; --man-bg:#2a2f39; color-scheme:dark } }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.65;padding:28px 16px 64px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:34px;min-width:0}
+h1{font-family:var(--font-head);font-size:1.9rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font-family:var(--font-head);font-size:1.3rem;margin:0 0 6px;text-wrap:balance}
+h3{margin:0;font-size:1rem;line-height:1.4}
+h4{margin:0;font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+p{margin:0}
+.sub{color:var(--muted);max-width:68ch}
+.lead{color:var(--muted);max-width:68ch;margin-bottom:14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:14px;color:var(--muted);font-size:.86rem}
+.meta b{color:var(--fg);font-weight:600}
+section{min-width:0}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.count .n{font-family:var(--font-head);font-size:1.8rem;font-weight:700;line-height:1.1}
+.count .l{font-size:.82rem;color:var(--muted)}
+.count.pass .n{color:var(--pass)} .count.part .n{color:var(--part)} .count.diff .n{color:var(--diff)} .count.sus .n{color:var(--sus)} .count.fail .n{color:var(--fail)} .count.man .n{color:var(--man)}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:999px;white-space:nowrap;flex:none}
+.t-pass{background:var(--pass-bg);color:var(--pass)} .t-part{background:var(--part-bg);color:var(--part)} .t-diff{background:var(--diff-bg);color:var(--diff)} .t-sus{background:var(--sus-bg);color:var(--sus)} .t-fail{background:var(--fail-bg);color:var(--fail)} .t-man{background:var(--man-bg);color:var(--man)}
+.finds,.cases{display:flex;flex-direction:column;gap:16px}
+.find{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.find header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.find .exp{color:var(--muted)}
+.find .exp b,.find .act b{color:var(--fg)}
+.find ul{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:5px}
+.seeimg{align-self:flex-start;font-size:.86rem;color:var(--diff);text-decoration:none;border-bottom:1px solid currentColor}
+.case{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px 18px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
+.case header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.case h3{flex:1 1 260px}
+.cid{font-family:var(--mono);font-size:.78rem;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:nowrap}
+dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 14px}
+dt{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:3px}
+dd{margin:0;min-width:0}
+dd ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:4px}
+@media (max-width:560px){ .row{grid-template-columns:1fr} h1{font-size:1.55rem} }
+.ev{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+figcaption{padding:10px 14px 12px;font-size:.86rem;color:var(--muted);line-height:1.6}
+.vid video{display:block;width:100%;height:auto;aspect-ratio:16/10;background:#000}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.th{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--muted);font-size:.8rem;line-height:1.45;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);cursor:zoom-in}
+.th img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top left}
+.th span{padding:0 10px 10px}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;cursor:zoom-out}
+.lb[hidden]{display:none}
+.lb img{max-width:100%;max-height:82vh;border-radius:6px;background:#fff}
+.lb p{color:#e8eaf0;font-size:.9rem;text-align:center;max-width:80ch}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+.note ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:8px}
+.mono,code{font-family:var(--mono);font-size:.85em}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.g{display:flex;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:.88rem}
+.g .ko{font-weight:600}
+.g .vi{color:var(--muted);text-align:right}
+</style></head><body><div class="wrap">
+<header><h1>회의 후속조치 (Việc sau cuộc họp) — HSERP-1128 / IWS-TMS-011</h1>
+<p class="sub">Chạy tự động chỉ đọc trên web TMS (môi trường Test), tài khoản hien, tuần mặc định 11.23~11.29 và tuần 4 (11.16~11.22). Các ca xem/lọc/điều hướng nhìn chung đúng Sheet; có 1 lỗi rõ (kích thước trang cuộn vô hạn), 2 điểm lệch cần PM xác nhận (nhãn popover, nhãn loại họp); các ca ghi dữ liệu/phân quyền chưa chạy tự động.</p><div class="meta"><span><b>Ngày chạy</b> 2026-11-28</span><span><b>Người kiểm thử</b> Hoàng Hiền (hien)</span><span><b>Sheet</b> HSERP- 1128 (011)</span><span><b>Môi trường</b> Test</span>
+<span><b>Token Claude viết báo cáo</b> 62K (vào 54K · ra 9K)</span>
+</div></header>
+<section><h2>Tóm tắt</h2>
+<p class="lead">Script báo 15 PASS · 2 FAIL · 1 BLOCKED · 7 SKIP (tổng 25 ca). Các ca SKIP là ca ghi dữ liệu hoặc cần dữ liệu phân quyền riêng nên để làm tay; TC_FUP_025 bị BLOCKED do script không đọc được 5 thẻ (không phải lỗi sản phẩm).</p>
+<div class="counts"><div class="count pass"><span class="n">7</span><span class="l">Đạt</span></div><div class="count part"><span class="n">8</span><span class="l">Đạt một phần (thiếu dữ liệu hoặc điều kiện kiểm)</span></div><div class="count diff"><span class="n">2</span><span class="l">Khác sheet (cần BA xác nhận)</span></div><div class="count sus"><span class="n">0</span><span class="l">Nghi lỗi</span></div><div class="count fail"><span class="n">1</span><span class="l">Không đạt</span></div><div class="count man"><span class="n">7</span><span class="l">Làm tay</span></div></div>
+<p class="lead" style="margin-top:14px">Cách xếp loại: <b>Đạt</b> khi mọi bước kiểm được đều đúng kỳ vọng. <b>Đạt một phần</b> khi phần kiểm được đúng nhưng dữ liệu hoặc điều kiện hiện có chưa đủ để kiểm hết. <b>Khác sheet</b> khi hệ thống chạy khác mô tả trong sheet, cần người viết đặc tả xác nhận. <b>Nghi lỗi</b> khi nghi là lỗi sản phẩm nhưng chưa chắc. <b>Không đạt</b> khi chắc chắn lỗi. <b>Làm tay</b> khi ca không chạy tự động. Bấm vào ảnh nhỏ để phóng to.</p></section>
+<section><h2>Điểm cần xử lý</h2><p class="lead">Những chỗ hệ thống chạy khác kỳ vọng, xếp theo mức độ nghiêm trọng.</p><div class="finds">
+<article class="find f-fail"><header><span class="tag t-fail">KHÔNG ĐẠT</span><h3>TC_FUP_013 · Cuộn vô hạn tải 10 họp/lần, không phải 20</h3></header>
+<p class="exp"><b>Kỳ vọng.</b> Lần đầu tải 20 cuộc họp; cuộn tới cuối tải thêm 20 rồi nối bên dưới; &#x27;N건&#x27; đúng.</p>
+<div class="act"><b>Thực tế.</b><ul><li>API gọi với size=10 (page=0, rồi page=1,2,3).</li><li>Số dòng sau mỗi lần cuộn: 10 → 20 → 30 → 32 (kỳ vọng 20 → 32).</li><li>Tổng &#x27;총 32건&#x27; và dòng cuối tải đủ 32 là đúng.</li></ul></div>
+<a class="seeimg" href="#TC_FUP_013">Xem video và ảnh minh chứng</a></article>
+<article class="find f-diff"><header><span class="tag t-diff">KHÁC SHEET</span><h3>TC_FUP_011 · Tiêu đề popover có ngoặc &#x27;참석자 (3)명&#x27;</h3></header>
+<p class="exp"><b>Kỳ vọng.</b> Popover tiêu đề &#x27;참석자 {n}명&#x27; (Sheet/Figma: không có ngoặc), danh sách Tên(Tổ chức), nhiều người thì có thanh cuộn.</p>
+<div class="act"><b>Thực tế.</b><ul><li>Hover hiện popover tiêu đề &#x27;참석자 (3)명&#x27; (có ngoặc quanh số) — thấy rõ trong ảnh.</li><li>Danh sách 3 người dạng Tên(Tổ chức) hiển thị đúng.</li><li>Thanh cuộn khi &gt;5 người chưa kiểm được (thiếu dữ liệu).</li></ul></div>
+<a class="seeimg" href="#TC_FUP_011">Xem video và ảnh minh chứng</a></article>
+<article class="find f-diff"><header><span class="tag t-diff">KHÁC SHEET</span><h3>TC_FUP_006 · Nhãn loại họp 회의/임원회의 khác 일반/임원 trong Sheet</h3></header>
+<p class="exp"><b>Kỳ vọng.</b> Dropdown: 전체 / Thông thường (일반) / Ban lãnh đạo (임원); lọc đúng loại.</p>
+<div class="act"><b>Thực tế.</b><ul><li>Dropdown thật: 전체 / 임원회의 / 회의.</li><li>Lọc 임원회의: 3/3 dòng đúng loại; lọc 회의: dòng đều đúng loại (tổng 29).</li><li>Chức năng lọc đúng, chỉ khác nhãn so với Sheet — cần PM xác nhận.</li></ul></div>
+<a class="seeimg" href="#TC_FUP_006">Xem video và ảnh minh chứng</a></article>
+</div></section>
+<section><h2>Kết quả từng ca và bằng chứng</h2><p class="lead">Mỗi ca gồm kỳ vọng theo sheet, điều thực tế quan sát được, ghi chú nếu có, và bằng chứng: video, ảnh từng bước.</p><div class="cases">
+<article class="case" id="TC_FUP_001"><header><span class="cid">TC_FUP_001</span><h3>Tổng thể màn (화면 전체)</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Breadcrumb, bộ chọn tuần, 5 thẻ, bộ lọc, bảng cột đủ, tổng &#x27;N건&#x27;.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Đủ 5 thẻ, đủ bộ lọc và ô tìm kiếm, không thiếu cột.</li><li>Hiển thị &#x27;총 32건&#x27;.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cột 등록 (nút +) và đối chiếu Figma cần xem ảnh/làm tay.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=4.7,37.9"></video><figcaption>Video ca này (đoạn 5s – 38s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C001_01_overview.png" data-cap="Tổng thể màn"><img alt="Tổng thể màn" loading="lazy" src="../screenshots/C001_01_overview.png"><span>Tổng thể màn</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_002"><header><span class="cid">TC_FUP_002</span><h3>Mở rộng/thu gọn dòng con</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Số dòng con (↳) bằng số &#x27;후속조치 N건&#x27;; task trễ hạn hiện YY.MM.DD(D+n).</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Cuộc họp &#x27;meeting minutes&#x27;: kỳ vọng 1 dòng con, tìm thấy 1.</li><li>Định dạng trễ hạn không kiểm vì không gặp task trễ.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Định dạng D+n chưa kiểm được do không có task trễ trong mẫu.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=37.9,72.0"></video><figcaption>Video ca này (đoạn 38s – 72s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C002_01_expanded.png" data-cap="Dòng con đã mở rộng"><img alt="Dòng con đã mở rộng" loading="lazy" src="../screenshots/C002_01_expanded.png"><span>Dòng con đã mở rộng</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_003"><header><span class="cid">TC_FUP_003</span><h3>Sắp xếp danh sách họp</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Ngày họp mới nhất trước; cùng ngày thì giờ muộn hơn trước; cùng giờ thì tên tăng dần.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Ngày họp giảm dần, 0 đảo ngược (đầu danh sách 2026.11.27, 27, 26, 26, 26).</li><li>Ưu tiên 2 (giờ bắt đầu) không hiển thị nên không kiểm.</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=72.0,105.2"></video><figcaption>Video ca này (đoạn 72s – 105s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_004"><header><span class="cid">TC_FUP_004</span><h3>Tra cứu theo tuần</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chỉ hiện họp trong tuần chọn (gồm hai đầu); thẻ và &#x27;N건&#x27; cập nhật cùng lúc.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Tuần 16~22/11: 32 → 4 cuộc họp, ngày 11.18, 11.20, 11.22 đều trong tuần.</li><li>Thẻ cập nhật: 참여 회의 4, 후속조치 업무 4, 지연 1.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Ngày biên (Thứ Hai/Chủ Nhật) và tuần rỗng chưa kiểm.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=105.2,161.8"></video><figcaption>Video ca này (đoạn 105s – 162s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C004_01_week_picker.png" data-cap="Bộ chọn tuần"><img alt="Bộ chọn tuần" loading="lazy" src="../screenshots/C004_01_week_picker.png"><span>Bộ chọn tuần</span></a><a class="th" href="../screenshots/C004_02_week4.png" data-cap="Kết quả tuần 4"><img alt="Kết quả tuần 4" loading="lazy" src="../screenshots/C004_02_week4.png"><span>Kết quả tuần 4</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_005"><header><span class="cid">TC_FUP_005</span><h3>Tìm theo tên họp</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Từ khóa khớp: chỉ họp chứa từ khóa; không khớp: trạng thái trống.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Từ khóa &#x27;me&#x27;: 2 dòng, không dòng nào sai.</li><li>Từ khóa lạ: hiện trạng thái trống.</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=161.8,244.1"></video><figcaption>Video ca này (đoạn 162s – 244s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C005_01_keyword.png" data-cap="Tìm theo từ khóa"><img alt="Tìm theo từ khóa" loading="lazy" src="../screenshots/C005_01_keyword.png"><span>Tìm theo từ khóa</span></a><a class="th" href="../screenshots/C005_02_no_match.png" data-cap="Không có kết quả"><img alt="Không có kết quả" loading="lazy" src="../screenshots/C005_02_no_match.png"><span>Không có kết quả</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_006"><header><span class="cid">TC_FUP_006</span><h3>Nhãn loại và dropdown 회의 유형</h3><span class="tag t-diff">KHÁC SHEET</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Dropdown 전체 / 일반 / 임원; chọn loại nào chỉ hiện loại đó.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Dropdown thật: 전체, 임원회의, 회의.</li><li>Lọc 임원회의: 3/3 đúng; lọc 회의: 10 dòng hiển thị, tổng 29, không lệch loại.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Khác nhãn so với Sheet (Sheet đã ghi cần đối chiếu); chờ PM xác nhận.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=244.1,327.3"></video><figcaption>Video ca này (đoạn 244s – 327s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C006_01_type_dropdown.png" data-cap="Dropdown loại họp"><img alt="Dropdown loại họp" loading="lazy" src="../screenshots/C006_01_type_dropdown.png"><span>Dropdown loại họp</span></a><a class="th" href="../screenshots/C006_filter_%EC%9E%84%EC%9B%90%ED%9A%8C%EC%9D%98.png" data-cap="Lọc 임원회의"><img alt="Lọc 임원회의" loading="lazy" src="../screenshots/C006_filter_%EC%9E%84%EC%9B%90%ED%9A%8C%EC%9D%98.png"><span>Lọc 임원회의</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_007"><header><span class="cid">TC_FUP_007</span><h3>Dropdown Người soạn (작성자)</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Có ô tìm và danh sách Tên(Tổ chức); chọn một người chỉ hiện họp của người đó.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Có ô tìm trong dropdown.</li><li>Chọn 석현(한성ERP프로젝트): 2/2 dòng, không có người soạn khác.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Tìm theo tên/tổ chức trong ô tìm chưa kiểm.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=327.3,383.7"></video><figcaption>Video ca này (đoạn 327s – 384s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C007_01_writer_dropdown.png" data-cap="Dropdown người soạn"><img alt="Dropdown người soạn" loading="lazy" src="../screenshots/C007_01_writer_dropdown.png"><span>Dropdown người soạn</span></a><a class="th" href="../screenshots/C007_02_filtered.png" data-cap="Kết quả lọc"><img alt="Kết quả lọc" loading="lazy" src="../screenshots/C007_02_filtered.png"><span>Kết quả lọc</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_008"><header><span class="cid">TC_FUP_008</span><h3>Dropdown Trạng thái công việc (업무 상태)</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Đủ 7 trạng thái TMS; chọn 진행중 chỉ hiện họp có việc ở trạng thái đó.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Đủ 7 giá trị: 전체, 해야 할 일, 진행중, 완료, 보류, 반려, 제외.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được phần lọc theo trạng thái và việc dòng con hiện tất cả hay chỉ task khớp (Sheet đang chờ xác nhận).</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=383.7,417.7"></video><figcaption>Video ca này (đoạn 384s – 418s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C008_01_status_dropdown.png" data-cap="Dropdown trạng thái"><img alt="Dropdown trạng thái" loading="lazy" src="../screenshots/C008_01_status_dropdown.png"><span>Dropdown trạng thái</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_009"><header><span class="cid">TC_FUP_009</span><h3>Nhiều điều kiện và 초기화</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Bước 1: thỏa tất cả điều kiện; bước 2: 초기화 xóa điều kiện về mặc định và tra cứu lại.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Sau 초기화: ô tìm rỗng, tổng 32 (trước 32, sau 32).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được kết hợp nhiều điều kiện (loại, người soạn, trạng thái) và cập nhật thẻ.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=417.7,483.6"></video><figcaption>Video ca này (đoạn 418s – 484s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C009_01_after_reset.png" data-cap="Sau khi 초기화"><img alt="Sau khi 초기화" loading="lazy" src="../screenshots/C009_01_after_reset.png"><span>Sau khi 초기화</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_010"><header><span class="cid">TC_FUP_010</span><h3>Cột Người tham dự rút gọn</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>&#x27;-&#x27;, &#x27;A&#x27;, &#x27;A, B&#x27;, &#x27;A, B 외 N명&#x27;; thứ tự theo đăng ký; chỉ chữ, một dòng.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Kiểm 10 dòng, không dòng nào sai mẫu chữ.</li><li>Mẫu thấy: &#x27;hien&#x27;, &#x27;-&#x27;, &#x27;석현, Nhat (광일)&#x27;, &#x27;HSFOOD1&#x27;.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm đúng số N và thứ tự theo đăng ký (cần đối chiếu dữ liệu biên bản).</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=483.6,516.7"></video><figcaption>Video ca này (đoạn 484s – 517s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_011"><header><span class="cid">TC_FUP_011</span><h3>Popover xem toàn bộ người tham dự</h3><span class="tag t-diff">KHÁC SHEET</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Popover tiêu đề &#x27;참석자 {n}명&#x27; (không ngoặc), danh sách Tên(Tổ chức), thanh cuộn khi nhiều người.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Hover mở popover tiêu đề &#x27;참석자 (3)명&#x27; — có ngoặc quanh số.</li><li>3 người hiển thị đúng dạng Tên(Tổ chức).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Thanh cuộn khi &gt;5 người chưa kiểm được (thiếu dữ liệu). Nên xác nhận ngoặc là cố ý hay lỗi định dạng.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=516.7,551.3"></video><figcaption>Video ca này (đoạn 517s – 551s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C011_01_popover.png" data-cap="Popover người tham dự có ngoặc quanh số"><img alt="Popover người tham dự có ngoặc quanh số" loading="lazy" src="../screenshots/C011_01_popover.png"><span>Popover người tham dự có ngoặc quanh số</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_012"><header><span class="cid">TC_FUP_012</span><h3>Cột Người soạn rút gọn 10 ký tự</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chuỗi &gt;10 ký tự: 10 ký tự + &#x27;...&#x27;, hover hiện tooltip đầy đủ.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Thấy 10 dòng bị cắt (vd &#x27;hien(한성ERP…&#x27;), không dòng nào vượt giới hạn.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được tooltip khi hover; ký tự cắt hiển thị &#x27;…&#x27; (Sheet ghi &#x27;...&#x27;).</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=551.3,584.4"></video><figcaption>Video ca này (đoạn 551s – 584s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_013"><header><span class="cid">TC_FUP_013</span><h3>Cuộn vô hạn 20 họp mỗi lần</h3><span class="tag t-fail">KHÔNG ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tải lần đầu 20 họp; cuộn tải thêm 20; tải hết thì dừng; &#x27;N건&#x27; đúng.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>API size=10: dòng 10 → 20 → 30 → 32 (sai so với 20/lần).</li><li>Tải đủ 32, không đổi thêm sau khi hết dữ liệu (32, 32).</li><li>Giữ trạng thái mở rộng/vị trí cuộn chưa kiểm.</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=584.4,641.2"></video><figcaption>Video ca này (đoạn 584s – 641s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C013_01_scrolled.png" data-cap="Sau khi cuộn tới cuối danh sách"><img alt="Sau khi cuộn tới cuối danh sách" loading="lazy" src="../screenshots/C013_01_scrolled.png"><span>Sau khi cuộn tới cuối danh sách</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_014"><header><span class="cid">TC_FUP_014</span><h3>Click dòng họp mở chi tiết biên bản IWS</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mở chi tiết biên bản IWS; màn này không sửa trực tiếp; quay lại đúng màn.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>URL đổi khỏi /follow-up, Back quay về /follow-up.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được nội dung/quyền IWS và việc không sửa trực tiếp.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=641.2,707.3"></video><figcaption>Video ca này (đoạn 641s – 707s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C014_01_after_click.png" data-cap="Sau khi click dòng họp"><img alt="Sau khi click dòng họp" loading="lazy" src="../screenshots/C014_01_after_click.png"><span>Sau khi click dòng họp</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_015"><header><span class="cid">TC_FUP_015</span><h3>Icon biên bản mở xem trước</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mở side modal xem trước, không chuyển trang.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>URL không đổi.</li><li>Modal &#x27;회의록 미리보기&#x27; hiện tên họp, ngày, người soạn, người tham dự, nội dung biên bản.</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=707.3,742.5"></video><figcaption>Video ca này (đoạn 707s – 742s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C015_01_preview.png" data-cap="Modal xem trước"><img alt="Modal xem trước" loading="lazy" src="../screenshots/C015_01_preview.png"><span>Modal xem trước</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_016"><header><span class="cid">TC_FUP_016</span><h3>Click dòng con mở chi tiết công việc</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mở chi tiết task TMS đúng loại; quyền sửa/chỉ xem; đóng thì quay lại.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Click dòng con &#x27;MY TASK - MEETING MINUTES&#x27;: URL thành /follow-up?task=2253.</li><li>Hiện &#x27;업무 상세&#x27; đúng task (mô tả &#x27;sub- meeting minutes&#x27;).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm dòng con 협업 업무, task con, quyền sửa/chỉ xem và đóng quay lại.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=742.5,795.2"></video><figcaption>Video ca này (đoạn 742s – 795s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+<div class="thumbs"><a class="th" href="../screenshots/C016_01_task_detail.png" data-cap="Chi tiết công việc"><img alt="Chi tiết công việc" loading="lazy" src="../screenshots/C016_01_task_detail.png"><span>Chi tiết công việc</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_017"><header><span class="cid">TC_FUP_017</span><h3>Đăng ký việc sau họp</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Side modal đăng ký task, biên bản liên kết sẵn; lưu xong dòng con mới và thẻ cập nhật.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (tạo dữ liệu TMS thật).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Làm tay, dữ liệu dùng tiền tố [QA-AI].</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_018"><header><span class="cid">TC_FUP_018</span><h3>Hủy đăng ký việc sau họp</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Không tạo công việc, số việc không đổi.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (phụ thuộc TC_FUP_017).</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_019"><header><span class="cid">TC_FUP_019</span><h3>Đổi trạng thái ngay trên danh sách</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Quyền sửa: dropdown theo luồng TMS; chỉ xem: badge không dropdown.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (ghi dữ liệu, cần 2 vai trò).</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_020"><header><span class="cid">TC_FUP_020</span><h3>Quyền xem cuộc họp và việc sau họp</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Họp X không hiện; họp Y hiện nhưng không có dòng con Z; thẻ không tính X, Z.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (cần dựng quyền thủ công).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chờ xác nhận &#x27;N건&#x27; có tính Z.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_021"><header><span class="cid">TC_FUP_021</span><h3>Phạm vi xem — người dùng thường</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chỉ hiện biên bản/task có quyền xem; bước (3) chưa có kỳ vọng.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (Sheet bước 3 còn &#x27;???&#x27;).</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_022"><header><span class="cid">TC_FUP_022</span><h3>Phạm vi xem — Admin</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chỉ hiện phạm vi quản lý của Admin; sửa task trong phạm vi.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (chờ trang Phân quyền, Q&amp;A #29).</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_023"><header><span class="cid">TC_FUP_023</span><h3>Phạm vi xem — System Admin</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Hiện toàn bộ danh sách; sửa toàn bộ task.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (cần tài khoản riêng, chờ Q&amp;A #29).</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_024"><header><span class="cid">TC_FUP_024</span><h3>Không có chức năng sửa/xóa trực tiếp</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Bước 1: màn không có sửa/xóa. Bước 3: sau khi xóa ở TMS/IWS, mục đã xóa không còn hiện.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Bước 1: không tìm thấy nút sửa/xóa nào.</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm bước 2-3 (xóa dữ liệu rồi tra cứu lại).</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=795.2,828.5"></video><figcaption>Video ca này (đoạn 795s – 828s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+<article class="case" id="TC_FUP_025"><header><span class="cid">TC_FUP_025</span><h3>Số liệu thẻ tóm tắt</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>참여 회의 = số họp (= N건); 후속조치 업무 = tổng dòng con; 진행중/지연/완료 = số dòng con theo trạng thái.</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script BLOCKED: không đọc đủ 5 thẻ bằng regex (lỗi công cụ, không phải lỗi sản phẩm).</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được số liệu thẻ; kỳ vọng suy ra từ tên thẻ, đặc tả chưa định nghĩa.</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="vids"><figure class="vid"><video controls preload="metadata" playsinline src="../video/full_run.webm#t=828.5,842.6"></video><figcaption>Video ca này (đoạn 828s – 843s của file <span class="mono">full_run.webm</span>)</figcaption></figure></div>
+</div>
+</article>
+</div></section>
+<section><h2>Giới hạn của lần chạy này</h2><div class="note"><ul><li>Chưa đối chiếu Figma chi tiết, chỉ so với Sheet.</li><li>Các ca ghi dữ liệu (017-019) và phân quyền (020-023) chưa chạy tự động.</li><li>TC_FUP_025 BLOCKED do script không đọc được thẻ; cần sửa selector hoặc làm tay.</li><li>Chỉ chạy tài khoản hien; một số điểm (thanh cuộn popover &gt;5 người, tooltip, task trễ hạn) thiếu dữ liệu mẫu.</li></ul></div></section>
+<section><h2>Bảng thuật ngữ Hàn – Việt</h2><p class="lead">Các từ tiếng Hàn xuất hiện trên giao diện và trong báo cáo, kèm nghĩa tiếng Việt.</p><div class="gloss"><div class="g"><span class="ko">회의 후속조치</span><span class="vi">Việc sau cuộc họp</span></div><div class="g"><span class="ko">참석자</span><span class="vi">Người tham dự</span></div><div class="g"><span class="ko">작성자</span><span class="vi">Người soạn</span></div><div class="g"><span class="ko">회의 유형</span><span class="vi">Loại cuộc họp</span></div><div class="g"><span class="ko">임원회의</span><span class="vi">Họp ban lãnh đạo</span></div><div class="g"><span class="ko">업무 상태</span><span class="vi">Trạng thái công việc</span></div><div class="g"><span class="ko">조회 / 초기화</span><span class="vi">Tra cứu / Làm mới</span></div><div class="g"><span class="ko">참여 회의</span><span class="vi">Cuộc họp tham gia</span></div><div class="g"><span class="ko">지연</span><span class="vi">Trễ hạn</span></div><div class="g"><span class="ko">회의록 미리보기</span><span class="vi">Xem trước biên bản họp</span></div></div></section>
+</div><div class="lb" id="lb" hidden><img alt=""><p></p></div><script>(function(){
+  var lb=document.getElementById('lb'),im=lb.querySelector('img'),cp=lb.querySelector('p');
+  function close(){lb.hidden=true;im.removeAttribute('src');}
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a.th');
+    if(a){e.preventDefault();im.src=a.getAttribute('href');cp.textContent=a.getAttribute('data-cap')||'';lb.hidden=false;return;}
+    if(!lb.hidden&&lb.contains(e.target))close();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!lb.hidden)close();});
+})();</script></body></html>

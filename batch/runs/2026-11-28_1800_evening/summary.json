@@ -1,0 +1,54 @@
+{
+ "slot": "evening",
+ "started": "2026-11-28T18:00:00",
+ "jobs": [
+  {
+   "name": "HSERP-1128",
+   "script": "test_hserp1128.py",
+   "started": "2026-11-28T18:00:00",
+   "status": "DONE",
+   "counts": {
+    "PASS": 16,
+    "FAIL": 2,
+    "SKIP": 7
+   },
+   "fails": [
+    "TC_FUP_011",
+    "TC_FUP_013"
+   ],
+   "blocked": [],
+   "results_file": "evidence\\HSERP-1128\\runs\\2026-11-28_2000_auto\\data\\results.json",
+   "note": "",
+   "exit_code": 1,
+   "ended": "2026-11-28T18:14:52",
+   "minutes": 14.9,
+   "cases": {
+    "TC_FUP_001": "PASS",
+    "TC_FUP_002": "PASS",
+    "TC_FUP_003": "PASS",
+    "TC_FUP_004": "PASS",
+    "TC_FUP_005": "PASS",
+    "TC_FUP_006": "PASS",
+    "TC_FUP_007": "PASS",
+    "TC_FUP_008": "PASS",
+    "TC_FUP_009": "PASS",
+    "TC_FUP_010": "PASS",
+    "TC_FUP_011": "FAIL",
+    "TC_FUP_012": "PASS",
+    "TC_FUP_013": "FAIL",
+    "TC_FUP_014": "PASS",
+    "TC_FUP_015": "PASS",
+    "TC_FUP_016": "PASS",
+    "TC_FUP_024": "PASS",
+    "TC_FUP_025": "PASS",
+    "TC_FUP_017": "SKIP",
+    "TC_FUP_018": "SKIP",
+    "TC_FUP_019": "SKIP",
+    "TC_FUP_020": "SKIP",
+    "TC_FUP_021": "SKIP",
+    "TC_FUP_022": "SKIP",
+    "TC_FUP_023": "SKIP"
+   }
+  }
+ ]
+}

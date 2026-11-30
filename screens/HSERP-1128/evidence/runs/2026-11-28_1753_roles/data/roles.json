@@ -1,0 +1,295 @@
+{
+  "run_at": "2026-11-28T17:57:43.334541+09:00",
+  "results": [
+    {
+      "account": "HIEN",
+      "me": {
+        "userId": 666,
+        "name": "hien",
+        "role": "USER"
+      },
+      "cards": {
+        "참여 회의": 32,
+        "후속조치 업무": 6,
+        "진행중": 0,
+        "지연": 0,
+        "완료": 1
+      },
+      "total": 32,
+      "meetings_loaded": 32,
+      "meeting_names": [
+        "meeting minutes",
+        "new",
+        "HSERP-1789 DEV TEST",
+        "h",
+        "new test",
+        "[hien] R1124 FUP C 참석3",
+        "[khoa] popover 외 N명 test",
+        "[hien] R1124 FUP A 참석1",
+        "[hien] R1124 FUP B 참석2",
+        "[hien] R1124 FUP F01 목록용",
+        "[hien] R1124 FUP F02 목록용",
+        "[hien] R1124 FUP F03 목록용",
+        "[hien] R1124 FUP F04 목록용",
+        "[hien] R1124 FUP F05 목록용",
+        "[hien] R1124 FUP F06 목록용",
+        "[hien] R1124 FUP F07 목록용",
+        "[hien] R1124 FUP F08 목록용",
+        "[hien] R1124 FUP F09 목록용",
+        "[hien] R1124 FUP F10 목록용",
+        "[hien] R1124 FUP F11 목록용",
+        "[hien] R1124 FUP F12 목록용",
+        "[hien] R1124 FUP F13 목록용",
+        "[hien] R1124 FUP F14 목록용",
+        "[hien] R1124 FUP F15 목록용",
+        "[hien] R1124 FUP F16 목록용",
+        "[hien] R1124 FUP F17 목록용",
+        "[hien] R1124 FUP F18 목록용",
+        "[hien] R1124 FUP F19 목록용",
+        "[hien] R1124 FUP F20 목록용",
+        "DEV MEETINGS",
+        "[hien] R1124 FUP D 참석3b",
+        "[tttam] R1123 EXE D 1514"
+      ],
+      "followup_sum_in_table": 6,
+      "children": 6,
+      "children_with_status_dropdown": 4,
+      "children_readonly_badge": 2,
+      "child_samples": [
+        [
+          "MY TASK - MEETING MINUTES",
+          "해야 할 일"
+        ],
+        [
+          "noti task",
+          "해야 할 일"
+        ],
+        [
+          "[hien] R1124 FU TC017 R2",
+          "완료"
+        ],
+        [
+          "[khoa] TC017 payload check",
+          "해야 할 일"
+        ],
+        [
+          "SEARCH GNB",
+          "제외"
+        ],
+        [
+          "DEV JOB",
+          "해야 할 일"
+        ]
+      ]
+    },
+    {
+      "account": "TRANG",
+      "me": {
+        "userId": 660,
+        "name": "유진",
+        "role": "ADMIN"
+      },
+      "cards": {
+        "참여 회의": 1,
+        "후속조치 업무": 0,
+        "진행중": 0,
+        "지연": 0,
+        "완료": 0
+      },
+      "total": 1,
+      "meetings_loaded": 1,
+      "meeting_names": [
+        "[hien] R1124 FUP F20 목록용"
+      ],
+      "followup_sum_in_table": 0,
+      "children": 0,
+      "children_with_status_dropdown": 0,
+      "children_readonly_badge": 0,
+      "child_samples": []
+    },
+    {
+      "account": "HOANGNHAT",
+      "me": {
+        "userId": 1,
+        "name": "Nhat (광일)",
+        "role": "SYSTEM_ADMIN"
+      },
+      "cards": {
+        "참여 회의": 39,
+        "후속조치 업무": 9,
+        "진행중": 0,
+        "지연": 0,
+        "완료": 2
+      },
+      "total": 39,
+      "meetings_loaded": 39,
+      "meeting_names": [
+        "meeting minutes",
+        "new",
+        "HSERP-1789 DEV TEST",
+        "[khoa] HOME 오늘 회의",
+        "h",
+        "new test",
+        "DEV_MÊTING",
+        "[QA] 회의록 후속 업무 E2E 1125",
+        "[hien] R1124 FUP C 참석3",
+        "[khoa] popover 외 N명 test",
+        "[tttam] R1123 EXE B 1436",
+        "[hien] R1124 FUP A 참석1",
+        "[hien] R1124 FUP B 참석2",
+        "[hien] R1124 FUP F01 목록용",
+        "[hien] R1124 FUP F02 목록용",
+        "[hien] R1124 FUP F03 목록용",
+        "[hien] R1124 FUP F04 목록용",
+        "[hien] R1124 FUP F05 목록용",
+        "[hien] R1124 FUP F06 목록용",
+        "[hien] R1124 FUP F07 목록용",
+        "[hien] R1124 FUP F08 목록용",
+        "[hien] R1124 FUP F09 목록용",
+        "[hien] R1124 FUP F10 목록용",
+        "[hien] R1124 FUP F11 목록용",
+        "[hien] R1124 FUP F12 목록용",
+        "[hien] R1124 FUP F13 목록용",
+        "[hien] R1124 FUP F14 목록용",
+        "[hien] R1124 FUP F15 목록용",
+        "[hien] R1124 FUP F16 목록용",
+        "[hien] R1124 FUP F17 목록용",
+        "[hien] R1124 FUP F18 목록용",
+        "[hien] R1124 FUP F19 목록용",
+        "[hien] R1124 FUP F20 목록용",
+        "DEV MEETINGS",
+        "[hien] R1124 FUP D 참석3b",
+        "[tttam] R1123 EXE A 1436",
+        "[tttam] R1123 EXE C 1508",
+        "[tttam] R1123 EXE D 1514",
+        "[tttam] R1123 MTG 1352"
+      ],
+      "followup_sum_in_table": 10,
+      "children": 10,
+      "children_with_status_dropdown": 10,
+      "children_readonly_badge": 0,
+      "child_samples": [
+        [
+          "MY TASK - MEETING MINUTES",
+          "해야 할 일"
+        ],
+        [
+          "noti task",
+          "해야 할 일"
+        ],
+        [
+          "[QA] 후속 업무 연결 1125 A",
+          "완료"
+        ],
+        [
+          "[hien] R1124 FU TC017 R2",
+          "완료"
+        ],
+        [
+          "[khoa] TC017 payload check",
+          "해야 할 일"
+        ],
+        [
+          "SEARCH GNB",
+          "제외"
+        ],
+        [
+          "DEV JOB",
+          "해야 할 일"
+        ],
+        [
+          "[tttam] R6 2328 FU 후속업무",
+          "해야 할 일"
+        ]
+      ]
+    },
+    {
+      "account": "QATEST02",
+      "me": {
+        "userId": 659,
+        "name": "QA_TEST_Hien",
+        "role": "USER"
+      },
+      "cards": {
+        "참여 회의": 31,
+        "후속조치 업무": 7,
+        "진행중": 0,
+        "지연": 0,
+        "완료": 2
+      },
+      "total": 31,
+      "meetings_loaded": 31,
+      "meeting_names": [
+        "meeting minutes",
+        "[khoa] HOME 오늘 회의",
+        "[QA] 회의록 후속 업무 E2E 1125",
+        "[hien] R1124 FUP C 참석3",
+        "[khoa] popover 외 N명 test",
+        "[hien] R1124 FUP A 참석1",
+        "[hien] R1124 FUP B 참석2",
+        "[hien] R1124 FUP F01 목록용",
+        "[hien] R1124 FUP F02 목록용",
+        "[hien] R1124 FUP F03 목록용",
+        "[hien] R1124 FUP F04 목록용",
+        "[hien] R1124 FUP F05 목록용",
+        "[hien] R1124 FUP F06 목록용",
+        "[hien] R1124 FUP F07 목록용",
+        "[hien] R1124 FUP F08 목록용",
+        "[hien] R1124 FUP F09 목록용",
+        "[hien] R1124 FUP F10 목록용",
+        "[hien] R1124 FUP F11 목록용",
+        "[hien] R1124 FUP F12 목록용",
+        "[hien] R1124 FUP F13 목록용",
+        "[hien] R1124 FUP F14 목록용",
+        "[hien] R1124 FUP F15 목록용",
+        "[hien] R1124 FUP F16 목록용",
+        "[hien] R1124 FUP F17 목록용",
+        "[hien] R1124 FUP F18 목록용",
+        "[hien] R1124 FUP F19 목록용",
+        "[hien] R1124 FUP F20 목록용",
+        "[hien] R1124 FUP D 참석3b",
+        "[tttam] R1123 EXE A 1436",
+        "[tttam] R1123 EXE C 1508",
+        "[tttam] R1123 MTG 1352"
+      ],
+      "followup_sum_in_table": 8,
+      "children": 8,
+      "children_with_status_dropdown": 2,
+      "children_readonly_badge": 6,
+      "child_samples": [
+        [
+          "MY TASK - MEETING MINUTES",
+          "해야 할 일"
+        ],
+        [
+          "[QA] 후속 업무 연결 1125 A",
+          "완료"
+        ],
+        [
+          "[hien] R1124 FU TC017 R2",
+          "완료"
+        ],
+        [
+          "[khoa] TC017 payload check",
+          "해야 할 일"
+        ],
+        [
+          "SEARCH GNB",
+          "제외"
+        ],
+        [
+          "[tttam] R6 2328 FU 후속업무",
+          "해야 할 일"
+        ],
+        [
+          "MTG액션1 신규 수정",
+          "해야 할 일"
+        ],
+        [
+          "[tttam] R6 2328 FU 후속업무",
+          "해야 할 일"
+        ]
+      ]
+    }
+  ]
+}

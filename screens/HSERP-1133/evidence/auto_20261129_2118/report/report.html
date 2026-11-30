@@ -1,0 +1,410 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo cáo HSERP-1133</title><style>
+:root{
+  --bg:#f7f6f4; --surface:#ffffff; --fg:#1d2330; --muted:#5d6678; --line:#e3e1dc; --red:#d11a2a;
+  --pass:#1e7a46; --pass-bg:#e4f3ea; --part:#8a5a00; --part-bg:#fbf0d9; --diff:#2c5aa0; --diff-bg:#e3ecf8; --sus:#a8460e; --sus-bg:#fbe7da; --fail:#a3141b; --fail-bg:#fbe0e1; --man:#4b5563; --man-bg:#e8eaee;
+  --font-body:"Inter","Segoe UI","Malgun Gothic",system-ui,sans-serif; --font-head:"Space Grotesk","Inter","Segoe UI",system-ui,sans-serif; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#14171d; --surface:#1b1f27; --fg:#e8eaf0; --muted:#9aa3b5; --line:#2b313c; --red:#ff4d5a;
+  --pass:#6fd69b; --pass-bg:#173a28; --part:#f0c46a; --part-bg:#3b2f12; --diff:#8db4f0; --diff-bg:#1b2d4a; --sus:#f3a074; --sus-bg:#40251a; --fail:#ff8d92; --fail-bg:#44181b; --man:#b6bdca; --man-bg:#2a2f39; color-scheme:dark } }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.65;padding:28px 16px 64px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:34px;min-width:0}
+h1{font-family:var(--font-head);font-size:1.9rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font-family:var(--font-head);font-size:1.3rem;margin:0 0 6px;text-wrap:balance}
+h3{margin:0;font-size:1rem;line-height:1.4}
+h4{margin:0;font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+p{margin:0}
+.sub{color:var(--muted);max-width:68ch}
+.lead{color:var(--muted);max-width:68ch;margin-bottom:14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:14px;color:var(--muted);font-size:.86rem}
+.meta b{color:var(--fg);font-weight:600}
+section{min-width:0}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.count .n{font-family:var(--font-head);font-size:1.8rem;font-weight:700;line-height:1.1}
+.count .l{font-size:.82rem;color:var(--muted)}
+.count.pass .n{color:var(--pass)} .count.part .n{color:var(--part)} .count.diff .n{color:var(--diff)} .count.sus .n{color:var(--sus)} .count.fail .n{color:var(--fail)} .count.man .n{color:var(--man)}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:999px;white-space:nowrap;flex:none}
+.t-pass{background:var(--pass-bg);color:var(--pass)} .t-part{background:var(--part-bg);color:var(--part)} .t-diff{background:var(--diff-bg);color:var(--diff)} .t-sus{background:var(--sus-bg);color:var(--sus)} .t-fail{background:var(--fail-bg);color:var(--fail)} .t-man{background:var(--man-bg);color:var(--man)}
+.finds,.cases{display:flex;flex-direction:column;gap:16px}
+.find{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.find header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.find .exp{color:var(--muted)}
+.find .exp b,.find .act b{color:var(--fg)}
+.find ul{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:5px}
+.seeimg{align-self:flex-start;font-size:.86rem;color:var(--diff);text-decoration:none;border-bottom:1px solid currentColor}
+.case{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px 18px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
+.case header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.case h3{flex:1 1 260px}
+.cid{font-family:var(--mono);font-size:.78rem;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:nowrap}
+dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 14px}
+dt{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:3px}
+dd{margin:0;min-width:0}
+dd ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:4px}
+@media (max-width:560px){ .row{grid-template-columns:1fr} h1{font-size:1.55rem} }
+.ev{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+figcaption{padding:10px 14px 12px;font-size:.86rem;color:var(--muted);line-height:1.6}
+.vid video{display:block;width:100%;height:auto;aspect-ratio:16/10;background:#000}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.th{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--muted);font-size:.8rem;line-height:1.45;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);cursor:zoom-in}
+.th img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top left}
+.th span{padding:0 10px 10px}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;cursor:zoom-out}
+.lb[hidden]{display:none}
+.lb img{max-width:100%;max-height:82vh;border-radius:6px;background:#fff}
+.lb p{color:#e8eaf0;font-size:.9rem;text-align:center;max-width:80ch}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+.note ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:8px}
+.mono,code{font-family:var(--mono);font-size:.85em}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.g{display:flex;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:.88rem}
+.g .ko{font-weight:600}
+.g .vi{color:var(--muted);text-align:right}
+</style></head><body><div class="wrap">
+<header><h1>회의록 관리 (Quản lý biên bản họp) — HSERP-1133</h1>
+<p class="sub">Chạy tự động tab Sheet &quot;HSERP- 1133 (016)&quot; trên môi trường CloudFront, tài khoản hien. Phần danh sách và form soạn mới cơ bản đúng kỳ vọng; chưa phát hiện lỗi chắc chắn. Phần lớn ca còn lại cần làm tay hoặc cần thêm tài khoản/dữ liệu.</p><div class="meta"><span><b>Ngày chạy</b> 2026-11-29</span><span><b>Người kiểm thử</b> Hoàng Hiền (hien)</span><span><b>Sheet</b> HSERP- 1133 (016)</span><span><b>Môi trường</b> Test</span>
+<span><b>Token Claude viết báo cáo</b> 60K (vào 51K · ra 9K)</span>
+</div></header>
+<section><h2>Tóm tắt</h2>
+<p class="lead">Script báo 7 PASS · 1 FAIL · 4 BLOCKED · 31 SKIP (tổng 43 ca). Các ca SKIP chủ yếu do chờ ma trận quyền, cần nhiều tài khoản, cần tạo dữ liệu thật hoặc editor/picker chưa dò selector. Ca BLOCKED là lỗi selector, không phải lỗi sản phẩm.</p>
+<div class="counts"><div class="count pass"><span class="n">4</span><span class="l">Đạt</span></div><div class="count part"><span class="n">6</span><span class="l">Đạt một phần (thiếu dữ liệu hoặc điều kiện kiểm)</span></div><div class="count diff"><span class="n">2</span><span class="l">Khác sheet (cần BA xác nhận)</span></div><div class="count sus"><span class="n">0</span><span class="l">Nghi lỗi</span></div><div class="count fail"><span class="n">0</span><span class="l">Không đạt</span></div><div class="count man"><span class="n">31</span><span class="l">Làm tay</span></div></div>
+<p class="lead" style="margin-top:14px">Cách xếp loại: <b>Đạt</b> khi mọi bước kiểm được đều đúng kỳ vọng. <b>Đạt một phần</b> khi phần kiểm được đúng nhưng dữ liệu hoặc điều kiện hiện có chưa đủ để kiểm hết. <b>Khác sheet</b> khi hệ thống chạy khác mô tả trong sheet, cần người viết đặc tả xác nhận. <b>Nghi lỗi</b> khi nghi là lỗi sản phẩm nhưng chưa chắc. <b>Không đạt</b> khi chắc chắn lỗi. <b>Làm tay</b> khi ca không chạy tự động. Bấm vào ảnh nhỏ để phóng to.</p></section>
+<section><h2>Điểm cần xử lý</h2><p class="lead">Những chỗ hệ thống chạy khác kỳ vọng, xếp theo mức độ nghiêm trọng.</p><div class="finds">
+<article class="find f-diff"><header><span class="tag t-diff">KHÁC SHEET</span><h3>TC_MTG_019 · Ngày họp mặc định là hôm nay nhưng định dạng hiển thị khác</h3></header>
+<p class="exp"><b>Kỳ vọng.</b> Ngày họp mặc định là ngày hôm nay</p>
+<div class="act"><b>Thực tế.</b><ul><li>Ô ngày hiển thị 11/29/2026 (input date gốc), giá trị 2026-11-29 = hôm nay</li><li>Script FAIL vì kỳ vọng định dạng 2026.11.29 (giống danh sách) - Sheet không quy định định dạng</li><li>Cần PM xác nhận định dạng hiển thị</li></ul></div>
+<a class="seeimg" href="#TC_MTG_019">Xem video và ảnh minh chứng</a></article>
+<article class="find f-diff"><header><span class="tag t-diff">KHÁC SHEET</span><h3>TC_MTG_013 · Nhãn trạng thái dropdown có dấu cách</h3></header>
+<p class="exp"><b>Kỳ vọng.</b> Trạng thái: 작성중 / 작성완료</p>
+<div class="act"><b>Thực tế.</b><ul><li>Dropdown mở được, hiện 전체 / 작성 중 / 작성 완료 (có dấu cách)</li><li>Sheet viết 작성중 / 작성완료; có thể chỉ là cách viết, cần xác nhận</li></ul></div>
+<a class="seeimg" href="#TC_MTG_013">Xem video và ảnh minh chứng</a></article>
+</div></section>
+<section><h2>Kết quả từng ca và bằng chứng</h2><p class="lead">Mỗi ca gồm kỳ vọng theo sheet, điều thực tế quan sát được, ghi chú nếu có, và bằng chứng: video, ảnh từng bước.</p><div class="cases">
+<article class="case" id="TC_MTG_001"><header><span class="cid">TC_MTG_001</span><h3>UI danh sách biên bản họp</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Breadcrumb, tiêu đề, bộ chọn tuần, bộ lọc 작성자/작성 상태, ô tìm 회의명, nút + 회의록 작성, bảng, 총 N건</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Ảnh có đủ breadcrumb, tiêu đề 회의록 관리, bộ chọn tuần (2026年 11月 5주차), 2 bộ lọc, ô tìm, nút soạn, bảng, 총 29건</li><li>Script không thiếu text nào</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Bộ chọn tuần có (Round 1 của Sheet ghi thiếu); chưa so pixel với Figma</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C001_01_list.png" data-cap="Màn danh sách"><img alt="Màn danh sách" loading="lazy" src="../C001_01_list.png"><span>Màn danh sách</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_002"><header><span class="cid">TC_MTG_002</span><h3>Tiêu đề cột</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Cột: 회의명, 회의 일자, 작성자, 참석자, 작성 상태, 지시사항 수, 연결 업무 수, 미리보기</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script BLOCKED: không đọc được thead</li><li>Ảnh danh sách thấy đủ các cột trên</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm tự động; chỉ xác nhận bằng ảnh C001</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C001_01_list.png" data-cap="Các cột trong danh sách"><img alt="Các cột trong danh sách" loading="lazy" src="../C001_01_list.png"><span>Các cột trong danh sách</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_003"><header><span class="cid">TC_MTG_003</span><h3>Tooltip người tham dự</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Hover hiện tooltip 참석자 {n}명 kèm avatar, tên (tổ chức)</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script BLOCKED: không có dòng dạng &#x27;X 외 N명&#x27; trong dữ liệu trang đầu</li><li>Ảnh thấy tối đa 2 người, hiển thị liệt kê tên</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm được tooltip, cần biên bản có nhiều người tham dự</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_004"><header><span class="cid">TC_MTG_004</span><h3>Chỉ hiện biên bản mình có vai trò + chặn URL</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chỉ hiện biên bản thuộc vai trò; chặn truy cập URL trực tiếp</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>PENDING - ma trận quyền chưa xong</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_005"><header><span class="cid">TC_MTG_005</span><h3>Họp BLĐ: người đăng ký tra cứu được</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tra cứu được biên bản liên quan</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tài khoản riêng, ma trận quyền chưa xong</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_006"><header><span class="cid">TC_MTG_006</span><h3>Họp BLĐ: người tham dự tra cứu được</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tra cứu được biên bản liên quan</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tài khoản riêng</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_007"><header><span class="cid">TC_MTG_007</span><h3>Họp BLĐ: người tham chiếu tra cứu được</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tra cứu được biên bản liên quan</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tài khoản riêng</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_008"><header><span class="cid">TC_MTG_008</span><h3>Họp BLĐ: người ngoài cuộc họp không thấy</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Không thấy biên bản liên quan</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tài khoản riêng</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_009"><header><span class="cid">TC_MTG_009</span><h3>Sắp xếp mặc định mới nhất</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Biên bản soạn gần nhất ở đầu danh sách</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Ngày soạn không hiển thị, cần soạn biên bản mới để so</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_010"><header><span class="cid">TC_MTG_010</span><h3>Tìm kiếm tên họp/người</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tìm được theo tên họp, người soạn, người tham dự, người tham chiếu</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Tìm tên không khớp: 0 kết quả; xoá ô tìm: về 29 (như ban đầu)</li><li>Chỉ kiểm tên họp</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm tìm theo người soạn/tham dự/tham chiếu: Figma chỉ ghi 회의명 검색, chờ PM xác nhận</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C010_01_no_match.png" data-cap="Tìm không khớp"><img alt="Tìm không khớp" loading="lazy" src="../C010_01_no_match.png"><span>Tìm không khớp</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_011"><header><span class="cid">TC_MTG_011</span><h3>Bộ lọc nhanh theo vai trò</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mỗi bộ lọc chỉ hiện biên bản thỏa điều kiện</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Danh sách chỉ có bộ lọc 작성자/작성 상태, chưa thấy bộ lọc nhanh trên UI</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chờ PM xác nhận UI</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_012"><header><span class="cid">TC_MTG_012</span><h3>Bộ lọc nhanh theo nhiệm vụ</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mỗi bộ lọc chỉ hiện biên bản thỏa điều kiện</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Chưa thấy UI bộ lọc này</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chờ PM xác nhận</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_013"><header><span class="cid">TC_MTG_013</span><h3>Bộ lọc 작성자 / 작성 상태</h3><span class="tag t-diff">KHÁC SHEET</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Lọc đúng theo người tạo và trạng thái (작성중 / 작성완료)</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script BLOCKED: không đọc được option</li><li>Ảnh: dropdown 작성 상태 mở được, có 전체 / 작성 중 / 작성 완료</li><li>Chưa kiểm kết quả lọc từng giá trị và lọc 작성자</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Nhãn có dấu cách so với Sheet; chưa kiểm hiệu quả lọc</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C013_01_status_dropdown.png" data-cap="Dropdown 작성 상태"><img alt="Dropdown 작성 상태" loading="lazy" src="../C013_01_status_dropdown.png"><span>Dropdown 작성 상태</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_014"><header><span class="cid">TC_MTG_014</span><h3>Click dòng / + 회의록 작성</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Bước 1: vào chi tiết; Bước 2: vào màn soạn mới</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Bước 2: chuyển đến /meeting-notes/new đúng</li><li>Bước 1 (click dòng vào chi tiết) script không kiểm</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm bước 1</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C014_02_new_form.png" data-cap="Màn soạn mới"><img alt="Màn soạn mới" loading="lazy" src="../C014_02_new_form.png"><span>Màn soạn mới</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_015"><header><span class="cid">TC_MTG_015</span><h3>Form soạn: nút đầu trang + 5 khu vực</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Nút ← 목록으로, 미리보기, 임시저장, 저장; 5 khu vực 01-05 + bình luận/lịch sử</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script không thiếu nút hay khu vực nào</li><li>Ảnh thấy các nút và khu vực 01, 02, 03 đúng</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Phần dưới trang (04, 05, bình luận) dựa trên script, ảnh chỉ chụp phần đầu</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C015_01_new_form.png" data-cap="Form soạn mới"><img alt="Form soạn mới" loading="lazy" src="../C015_01_new_form.png"><span>Form soạn mới</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_016"><header><span class="cid">TC_MTG_016</span><h3>회의명 bắt buộc</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Có (*), placeholder 회의명을 입력하세요, lưu trống bị chặn</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Có dấu (*), placeholder đúng</li><li>Lưu trống bị chặn (save_blocked=true)</li></ul></dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C016_01_save_empty.png" data-cap="Lưu khi để trống"><img alt="Lưu khi để trống" loading="lazy" src="../C016_01_save_empty.png"><span>Lưu khi để trống</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_017"><header><span class="cid">TC_MTG_017</span><h3>회의명 tối đa 100 ký tự</h3><span class="tag t-pass">ĐẠT</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>100 ký tự nhập được, 101 bị chặn</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Nhập 100 ký tự được 100</li><li>Nhập 101 ký tự chỉ còn 100</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_018"><header><span class="cid">TC_MTG_018</span><h3>Ngày họp, 장소, 작성자</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Ngày họp (*) + Datepicker, xóa ngày không lưu được, 장소 placeholder, 작성자 tự điền không sửa</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Script BLOCKED: không đọc được giá trị/readonly của 작성자</li><li>Ảnh: 작성자 hiện &#x27;hien 한성ERP프로젝트 · 감사실장&#x27;, ô xám; Ngày họp có (*) và biểu tượng lịch; 장소 placeholder &#x27;회의 장소&#x27;</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chưa kiểm: xóa ngày rồi lưu, nhập 장소, thử sửa 작성자</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C015_01_new_form.png" data-cap="Thông tin cuộc họp"><img alt="Thông tin cuộc họp" loading="lazy" src="../C015_01_new_form.png"><span>Thông tin cuộc họp</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_019"><header><span class="cid">TC_MTG_019</span><h3>Ngày họp mặc định hôm nay</h3><span class="tag t-diff">KHÁC SHEET</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Ngày họp mặc định là hôm nay</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Giá trị 2026-11-29 = ngày chạy, hiển thị 11/29/2026</li><li>Script FAIL do kỳ vọng định dạng 2026.11.29</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Giá trị đúng; khác định dạng hiển thị so với danh sách, cần xác nhận</dd></div>
+</dl>
+<div class="ev"><h4>Bằng chứng</h4>
+<div class="thumbs"><a class="th" href="../C015_01_new_form.png" data-cap="Ô Ngày họp"><img alt="Ô Ngày họp" loading="lazy" src="../C015_01_new_form.png"><span>Ô Ngày họp</span></a></div>
+</div>
+</article>
+<article class="case" id="TC_MTG_020"><header><span class="cid">TC_MTG_020</span><h3>장소 tối đa 100 ký tự</h3><span class="tag t-part">ĐẠT MỘT PHẦN</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>100 nhập được, 101 bị chặn, để trống vẫn lưu được</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>100 ký tự nhập được, 101 chỉ còn 100</li><li>Bước 3 (để trống vẫn lưu) chưa kiểm</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Bước 3 chạy tay cùng TC_MTG_038</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_021"><header><span class="cid">TC_MTG_021</span><h3>Chọn người tham dự/tham chiếu</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Placeholder, danh sách gợi ý, chọn nhiều, xóa từng người</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Ảnh có placeholder &#x27;이름으로 검색하여 추가&#x27; ở cả 참석자 và 참조자</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Kiểu tìm chưa có spec</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_022"><header><span class="cid">TC_MTG_022</span><h3>Không trùng người ở 2 vai trò</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Không chọn cùng một người ở cả hai vai trò</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cách chặn chưa có spec</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_023"><header><span class="cid">TC_MTG_023</span><h3>Popup Liên kết báo cáo</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Popup, tìm, chọn nhiều, Thêm/Hủy</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Ảnh có nút &#x27;+ 보고서 연결&#x27; và mục 연결된 보고서</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần báo cáo đã xác nhận</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_024"><header><span class="cid">TC_MTG_024</span><h3>Nội dung biên bản 4 mục + toolbar</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>4 mục có toolbar, định dạng áp dụng đúng, giữ khi mở lại</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Ảnh thấy mục 주요 논의사항 có toolbar</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Rich-text editor, làm tay</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_025"><header><span class="cid">TC_MTG_025</span><h3>UI popup Thêm nhiệm vụ</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Popup và bảng nhiệm vụ đủ trường</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_026"><header><span class="cid">TC_MTG_026</span><h3>Thêm nhiệm vụ: bắt buộc/tùy chọn</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Thiếu trường bắt buộc không thêm được; đủ thì thêm; Hủy không lưu</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần người phụ trách</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_027"><header><span class="cid">TC_MTG_027</span><h3>Nội dung thực hiện 200 ký tự</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>200 nhập được, 201 bị chặn</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_028"><header><span class="cid">TC_MTG_028</span><h3>Người phụ trách 1 người</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chọn đúng 1 người</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_029"><header><span class="cid">TC_MTG_029</span><h3>Nội dung chi tiết 1.000 ký tự</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>1.000 nhập được, 1.001 bị chặn, để trống vẫn thêm được</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_030"><header><span class="cid">TC_MTG_030</span><h3>Sửa nhiệm vụ</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mở modal sửa, lưu, cập nhật 최종 수정</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần dữ liệu</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_031"><header><span class="cid">TC_MTG_031</span><h3>Xóa nhiệm vụ</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Popup cảnh báo, Hủy giữ nguyên, Xóa chỉ xóa nhiệm vụ</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Thao tác xóa dữ liệu</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_032"><header><span class="cid">TC_MTG_032</span><h3>Tạo/liên kết công việc TMS</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Tạo hoặc liên kết công việc TMS từ nhiệm vụ</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Tạo việc TMS thật</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_033"><header><span class="cid">TC_MTG_033</span><h3>Tệp đính kèm 500MB</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Đính kèm được tệp &lt;500MB, chặn tệp &gt;500MB kèm popup</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tệp lớn</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_034"><header><span class="cid">TC_MTG_034</span><h3>Bình luận + mention</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Bình luận hiện đúng người/thời gian, mention dạng @Tên (tổ chức)</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_035"><header><span class="cid">TC_MTG_035</span><h3>Bình luận 1.000 ký tự</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>1.000 gửi được, 1.001 bị chặn</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần biên bản đã lưu</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_036"><header><span class="cid">TC_MTG_036</span><h3>Mention theo quyền</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Chỉ mention được người có quyền truy cập</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần 2 tài khoản</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_037"><header><span class="cid">TC_MTG_037</span><h3>Lịch sử hoạt động</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Mỗi thao tác một dòng lịch sử theo mẫu Figma</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_038"><header><span class="cid">TC_MTG_038</span><h3>Lưu biên bản đầy đủ -&gt; 작성완료</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Thiếu trường bắt buộc không lưu; đủ thì lưu, về danh sách với 작성완료</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần chọn người và biên bản 4 mục</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_039"><header><span class="cid">TC_MTG_039</span><h3>Lưu tạm -&gt; Đang soạn</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Lưu tạm được dù chưa đủ, trạng thái 작성중, Lưu xong thành 작성완료</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần tạo dữ liệu (--allow-create); Sheet còn hỏi lưu tạm có cần đủ thông tin không</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_040"><header><span class="cid">TC_MTG_040</span><h3>Xem trước + Về danh sách</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Xem trước giữ nội dung; Về danh sách chuyển về danh sách</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li><li>Nút 미리보기 trên form mới đang mờ (chưa nhập)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Chờ xác nhận popup &#x27;chưa lưu&#x27;</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_041"><header><span class="cid">TC_MTG_041</span><h3>Chi tiết biên bản đã lưu</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Hiện đủ thông tin cuộc họp, báo cáo, nội dung, nhiệm vụ, tệp, bình luận</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>Cần biên bản có nhiệm vụ/báo cáo</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_042"><header><span class="cid">TC_MTG_042</span><h3>Quyền sửa biên bản</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Người soạn và hệ thống admin sửa được; người tham dự và 관리자 không sửa được</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>PENDING, cần 4 vai trò; Sheet hỏi có chức năng sửa không</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+<article class="case" id="TC_MTG_043"><header><span class="cid">TC_MTG_043</span><h3>Quyền xóa biên bản</h3><span class="tag t-man">LÀM TAY</span></header><dl>
+<div class="row"><dt>Kỳ vọng</dt><dd>Người soạn xóa được; người khác không xóa được</dd></div>
+<div class="row"><dt>Thực tế</dt><dd><ul><li>Không chạy tự động (SKIP)</li></ul></dd></div>
+<div class="row"><dt>Ghi chú</dt><dd>PENDING, cần 2 vai trò; Sheet hỏi có chức năng xóa không</dd></div>
+</dl>
+<p class="sub">Ca này chưa có ảnh hoặc video (chưa chạy tự động).</p>
+</article>
+</div></section>
+<section><h2>Giới hạn của lần chạy này</h2><div class="note"><ul><li>Chưa đối chiếu Figma chi tiết (chỉ xem ảnh màn danh sách và form).</li><li>Ca phân quyền cần nhiều tài khoản và ma trận quyền chưa xong.</li><li>Chưa tạo dữ liệu mới nên chưa kiểm lưu, nhiệm vụ, bình luận, lịch sử, chi tiết.</li><li>Chưa kiểm hiệu quả lọc 작성자 / 작성 상태 và tìm theo người.</li></ul></div></section>
+<section><h2>Bảng thuật ngữ Hàn – Việt</h2><p class="lead">Các từ tiếng Hàn xuất hiện trên giao diện và trong báo cáo, kèm nghĩa tiếng Việt.</p><div class="gloss"><div class="g"><span class="ko">회의록 관리</span><span class="vi">Quản lý biên bản họp</span></div><div class="g"><span class="ko">회의록 작성</span><span class="vi">Soạn biên bản họp</span></div><div class="g"><span class="ko">작성자</span><span class="vi">Người soạn</span></div><div class="g"><span class="ko">작성 상태</span><span class="vi">Trạng thái soạn</span></div><div class="g"><span class="ko">작성중 / 작성완료</span><span class="vi">Đang soạn / Hoàn tất</span></div><div class="g"><span class="ko">참석자</span><span class="vi">Người tham dự</span></div><div class="g"><span class="ko">참조자</span><span class="vi">Người tham chiếu</span></div><div class="g"><span class="ko">회의명</span><span class="vi">Tên cuộc họp</span></div><div class="g"><span class="ko">회의 일자</span><span class="vi">Ngày họp</span></div><div class="g"><span class="ko">임시저장</span><span class="vi">Lưu tạm</span></div><div class="g"><span class="ko">미리보기</span><span class="vi">Xem trước</span></div><div class="g"><span class="ko">지시사항 수</span><span class="vi">Số chỉ thị</span></div><div class="g"><span class="ko">연결 업무 수</span><span class="vi">Số công việc liên kết</span></div></div></section>
+</div><div class="lb" id="lb" hidden><img alt=""><p></p></div><script>(function(){
+  var lb=document.getElementById('lb'),im=lb.querySelector('img'),cp=lb.querySelector('p');
+  function close(){lb.hidden=true;im.removeAttribute('src');}
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a.th');
+    if(a){e.preventDefault();im.src=a.getAttribute('href');cp.textContent=a.getAttribute('data-cap')||'';lb.hidden=false;return;}
+    if(!lb.hidden&&lb.contains(e.target))close();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!lb.hidden)close();});
+})();</script></body></html>

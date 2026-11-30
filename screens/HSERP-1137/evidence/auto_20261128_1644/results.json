@@ -1,0 +1,29 @@
+{
+  "ticket": "HSERP-1137",
+  "run_at": "2026-11-28T16:45:49.581199+09:00",
+  "me": {
+    "userId": 666,
+    "name": "hien",
+    "role": "USER"
+  },
+  "results": [
+    {
+      "tc": "TC_SCH_001",
+      "name": "UI lần đầu: bộ lọc, tháng hiện tại (KST), hôm nay được chọn, danh sách hôm nay",
+      "status": "PASS",
+      "missing_text": [],
+      "search_box": true,
+      "month_shown": [
+        2026,
+        11
+      ],
+      "month_expected": [
+        2026,
+        11
+      ],
+      "selected": "2026-11-28",
+      "today_label_present": true,
+      "note": "Mặc định 구분 = 전체 và khớp Figma xem ảnh C001_01"
+    }
+  ]
+}

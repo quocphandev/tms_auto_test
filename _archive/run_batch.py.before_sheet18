@@ -1,0 +1,1051 @@
+"""Chạy batch TMS QA theo lịch (Task Scheduler gọi file này). CHỈ ĐỌC — không tạo/sửa dữ liệu.
+
+- Đọc danh sách job trong config.json (bật/tắt từng ticket bằng "enabled").
+- Chỉ chạy khi giờ hiện tại nằm trong một khung "windows" (mặc định 18:00-22:00 và 04:00-06:00, giờ máy),
+  trừ khi có --force. Job nào chưa kịp bắt đầu trước khi hết khung thì bỏ qua.
+- Mỗi job chạy script test với --headless (không bật cửa sổ), tự đăng nhập bằng .env (tms_auth.py).
+- Kết quả: batch/runs/<ngày_giờ>_<slot>/{summary.md, summary.json, job_<tên>.log}
+  và bản mới nhất ở batch/runs/LATEST.md. Có so sánh với lượt batch trước (ca mới lỗi / ca đã sửa).
+- Ảnh/video/trace của từng script vẫn nằm trong thư mục evidence của ticket đó như bình thường.
+
+Chạy tay:   python batch/run_batch.py --slot manual --force
+Chỉ 1 job:  python batch/run_batch.py --slot manual --force --only HSERP-1128
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # thư mục gốc dự án
+BATCH_DIR = os.path.join(HERE, "batch")
+OUT_ROOT = os.path.join(BATCH_DIR, "runs")
+LOCK = os.path.join(BATCH_DIR, ".lock")
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+sys.path.insert(0, BATCH_DIR)
+import slack_notify  # noqa: E402  (gửi/hỏi qua Slack, xem slack_notify.py)
+import plan as planmod  # noqa: E402  (file kế hoạch Excel + tiến độ)
+import tokens as tokmod  # noqa: E402  (token Claude Code đã dùng)
+import report_gen  # noqa: E402  (viết báo cáo sau mỗi màn bằng Claude chạy ngầm)
+import slack_conflicts as conflicts  # noqa: E402  (hỏi ý kiến qua Slack khi ca không tự chạy được)
+import report_server  # noqa: E402  (link báo cáo bấm được trong Slack, chỉ mở trên máy này)
+import publish_evidence as pub  # noqa: E402  (hỏi y/n rồi đưa bằng chứng lên Drive + cập nhật Google Sheet)
+
+
+def log(msg: str):
+    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
+
+
+def parse_windows(specs):
+    out = []
+    for s in specs:
+        a, b = s.split("-")
+        out.append((datetime.strptime(a.strip(), "%H:%M").time(), datetime.strptime(b.strip(), "%H:%M").time()))
+    return out
+
+
+def current_window_end(now: datetime, windows):
+    """Trả về mốc kết thúc của khung chứa `now`, hoặc None nếu ngoài mọi khung."""
+    for start, end in windows:
+        s = now.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)
+        e = now.replace(hour=end.hour, minute=end.minute, second=0, microsecond=0)
+        if s <= now < e:
+            return e
+    return None
+
+
+def acquire_lock() -> bool:
+    if os.path.exists(LOCK):
+        if time.time() - os.path.getmtime(LOCK) < 3 * 3600:
+            return False  # lượt trước còn chạy (hoặc vừa chết < 3h)
+    with open(LOCK, "w", encoding="utf-8") as f:
+        f.write(f"{os.getpid()} {datetime.now().isoformat()}")
+    return True
+
+
+def release_lock():
+    try:
+        os.remove(LOCK)
+    except OSError:
+        pass
+
+
+def read_cases(path: str) -> dict:
+    """Đọc results.json của script test -> {mã ca: trạng thái}. Chịu được vài kiểu khoá khác nhau."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    items = d.get("results") if isinstance(d, dict) else d
+    out = {}
+    for r in items or []:
+        if isinstance(r, dict):
+            key = r.get("tc") or r.get("id") or r.get("case") or r.get("name")
+            st = r.get("status")
+            if key and st:
+                out[str(key)] = str(st)
+    return out
+
+
+def report_link(cfg: dict, path: str) -> str:
+    """Link bấm được trong Slack tới file báo cáo: <http://localhost:PORT/...|Mở báo cáo>. Không tạo được link -> '' (dùng đường dẫn thường)."""
+    rs = cfg.get("report_server", {})
+    if not rs.get("enabled", True) or not path:
+        return ""
+    port = int(rs.get("port", report_server.DEFAULT_PORT))
+    url = report_server.url_for(path, port)
+    if not url or not report_server.ensure_running(port):
+        return ""
+    return f"<{url}|Mở báo cáo>"
+
+
+def read_case_info(path: str) -> dict:
+    """results.json -> {mã ca ngắn: {"tc": mã đầy đủ, "name": tên, "note": ghi chú}} (để soạn câu hỏi)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for r in (d.get("results") if isinstance(d, dict) else d) or []:
+        if isinstance(r, dict) and (r.get("tc") or r.get("id")):
+            tc = str(r.get("tc") or r.get("id"))
+            out[case_key(tc)] = {"tc": tc, "name": str(r.get("name") or ""), "note": str(r.get("note") or r.get("reason") or "")}
+    return out
+
+
+def raise_blocked_conflicts(nt, ticket: str, st: dict, res: dict, limit: int = 8):
+    """Mỗi ca BLOCKED (thiếu dữ liệu / không thấy element / không rõ tiêu chí) -> 1 câu hỏi Slack, không đứng chờ."""
+    if not nt.enabled:
+        return
+    info = read_case_info(os.path.join(HERE, res["results_file"])) if res.get("results_file") else {}
+    n = 0
+    for key in res.get("blocked", []):
+        if n >= limit:
+            nt.say(f"ℹ️ {ticket}: còn {len(res['blocked']) - n} ca BLOCKED khác, chưa hỏi để tránh dồn tin. Xem báo cáo của màn.")
+            break
+        i = info.get(key, {"tc": key, "name": "", "note": ""})
+        problem = i["note"] or (f"Ca BLOCKED: {i['name']}" if i["name"] else "Ca BLOCKED, script không ghi rõ lý do")
+        c = nt.raise_conflict(ticket, i["tc"], problem,
+                              "Script đã đăng nhập, mở màn hình và thử chạy ca này nhưng không kết luận được.",
+                              "Dữ liệu hoặc chỉ dẫn để chạy lại ca này (hoặc trả lời `bỏ qua` / `dừng`).")
+        n += 1 if c else 0
+
+
+def attach_report(cfg: dict, nt, res: dict, label: str, tab: str, run_dirs: list, st: dict | None = None):
+    """Sau khi một màn (ticket) test xong: viết báo cáo (Claude chạy ngầm) và đo token thật đã dùng. Lỗi ở đây KHÔNG làm hỏng batch.
+    Chế độ kế hoạch + when='on_change': kết quả không đổi so với báo cáo trước thì không viết lại (đỡ tốn token)."""
+    rc = cfg.get("report", {})
+    if not rc.get("enabled"):
+        return
+    run_dirs = [d for d in run_dirs if d and os.path.isdir(d)]
+    if not run_dirs:
+        return
+    if st is not None and rc.get("when", "on_change") == "on_change":
+        if st.get("report_sig") == report_gen.signature(st["cases"]) and st.get("report_path"):
+            res["report"] = {"skipped": True, "ok": True, "ai": False, "html": st["report_path"], "usage": None,
+                             "note": "kết quả không đổi so với báo cáo trước nên không viết lại (tiết kiệm token)"}
+            return
+    nt.state["current"] = f"{label} (đang viết báo cáo)"
+    try:
+        r = report_gen.generate(label, tab, run_dirs, cfg)
+    except Exception as e:  # noqa: BLE001
+        r = {"ok": False, "ai": False, "html": "", "usage": None, "turns": 0, "note": f"lỗi khi viết báo cáo: {type(e).__name__}"}
+    res["report"] = r
+    u = r.get("usage")
+    if u:
+        base = res.get("ai_tokens") or {"in": 0, "out": 0}
+        res["ai_tokens"] = {"in": base["in"] + u["in"], "out": base["out"] + u["out"]}
+    if st is not None and r.get("ok"):
+        st["report_sig"], st["report_path"] = report_gen.signature(st["cases"]), r["html"]
+
+
+def run_dir_of(res: dict) -> str:
+    rf = res.get("results_file") or ""
+    return os.path.join(HERE, os.path.dirname(os.path.dirname(rf))) if rf else ""
+
+
+def read_ai_tokens(path: str) -> dict:
+    """Token AI mà script tự báo trong results.json (khoá "ai_tokens": {"in": N, "out": M}). Không có khoá = 0:
+    batch chạy Playwright, không gọi AI nên không tốn token. Con số này là số ĐO được, không phải ước lượng."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        t = d.get("ai_tokens") if isinstance(d, dict) else None
+        if isinstance(t, dict):
+            return {"in": int(t.get("in") or 0), "out": int(t.get("out") or 0)}
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"in": 0, "out": 0}
+
+
+def case_key(tc) -> str:
+    """'TC_FUP_001' -> '001'; '1120-01' -> '01' (để so sánh/ghép kết quả giữa các lượt)."""
+    m = re.search(r"([0-9A-Za-z]+)$", str(tc))
+    return m.group(1) if m else str(tc)
+
+
+def run_job(job: dict, cfg: dict, outdir: str, deadline: datetime | None, extra_args: list | None = None, tag: str = "") -> dict:
+    name = job["name"]
+    started = datetime.now()
+    res = {"name": name, "script": job["script"], "started": started.isoformat(timespec="seconds"),
+           "status": "RUN", "counts": {}, "fails": [], "blocked": [], "results_file": "", "note": "", "partial": False, "log": ""}
+    if deadline and started >= deadline:
+        res.update(status="SKIPPED", note="đã hết khung giờ trước khi kịp bắt đầu")
+        return res
+    cmd = [sys.executable, "-X", "utf8", "-u", job["script"], "--headless", "--account", cfg.get("account", "HIEN")] + job.get("args", []) + list(extra_args or [])
+    logpath = os.path.join(outdir, f"job_{name}{tag}.log")
+    res["log"] = os.path.basename(logpath)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", TMS_QA_HINTS_FILE=conflicts.STATE_PATH)
+    log(f"▶ {name}: {' '.join(cmd[3:])}")
+    try:
+        with open(logpath, "w", encoding="utf-8") as lf:
+            p = subprocess.run(cmd, cwd=HERE, stdout=lf, stderr=subprocess.STDOUT, env=env,
+                               timeout=int(cfg.get("job_timeout_min", 60)) * 60, creationflags=NO_WINDOW)
+        res["exit_code"] = p.returncode
+    except subprocess.TimeoutExpired:
+        res.update(status="TIMEOUT", note=f"quá {cfg.get('job_timeout_min', 60)} phút")
+    ended = datetime.now()
+    res["ended"] = ended.isoformat(timespec="seconds")
+    res["minutes"] = round((ended - started).total_seconds() / 60, 1)
+    try:
+        text = open(logpath, encoding="utf-8", errors="replace").read()
+    except OSError:
+        text = ""
+    # kết quả cuối (results.json) hoặc, nếu chạy dở, tiến độ (progress.json) do chính lượt này sinh ra
+    files = [f for f in glob.glob(os.path.join(HERE, job["results_glob"])) if os.path.getmtime(f) >= started.timestamp()]
+    pfiles = [f for f in glob.glob(os.path.join(HERE, job["results_glob"].replace("results.json", "progress.json"))) if os.path.getmtime(f) >= started.timestamp()]
+    src = max(files, key=os.path.getmtime) if files else (max(pfiles, key=os.path.getmtime) if pfiles else None)
+    if src:
+        res["results_file"] = os.path.relpath(src, HERE)
+        res["partial"] = not files
+        cases = read_cases(src)
+        res["cases"] = cases
+        for st in cases.values():
+            res["counts"][st] = res["counts"].get(st, 0) + 1
+        res["fails"] = sorted(k for k, v in cases.items() if v == "FAIL")
+        res["blocked"] = sorted(k for k, v in cases.items() if v == "BLOCKED")
+        res["ai_tokens"] = read_ai_tokens(src)
+    if res["status"] == "RUN":
+        if re.search(r"LOGIN.*BLOCKED|đăng nhập không thành công|hết thời gian chờ đăng nhập", text):
+            res.update(status="LOGIN_FAILED", note="không đăng nhập được (kiểm tra .env / form đăng nhập)")
+        elif not files:
+            res.update(status="ERROR", note=(f"chạy dở: đã xong {len(res.get('cases', {}))} ca rồi dừng — xem file log của job" if pfiles
+                                              else "script không sinh results.json — xem file log của job"))
+        else:
+            res["status"] = "DONE"
+    return res
+
+
+def previous_cases(current_dir: str) -> dict:
+    """Trạng thái từng ca ở lượt batch trước (để so sánh)."""
+    dirs = sorted(d for d in glob.glob(os.path.join(OUT_ROOT, "*_*")) if os.path.isdir(d) and d != current_dir)
+    for d in reversed(dirs):
+        f = os.path.join(d, "summary.json")
+        if os.path.exists(f):
+            try:
+                return {j["name"]: {case_key(k): v for k, v in j.get("cases", {}).items()} for j in json.load(open(f, encoding="utf-8"))["jobs"]}
+            except (OSError, ValueError, KeyError):
+                continue
+    return {}
+
+
+def prune(cfg: dict, dry: bool = False) -> dict:
+    """Xoá video/trace cũ hơn keep_days ngày. CHỈ động vào file nằm trong thư mục tên video / trace / _video
+    dưới screens/*/evidence/. Lượt chạy có file .keep được giữ nguyên. Không bao giờ đụng ảnh, data, report, log."""
+    rc = cfg.get("retention", {})
+    days = int(rc.get("keep_days", 14))
+    res = {"enabled": days > 0, "keep_days": days, "dry_run": dry, "files": 0, "mb": 0.0, "protected": [], "removed": []}
+    if days <= 0:
+        return res
+    names = set(rc.get("dirs", ["video", "trace", "_video"]))
+    cutoff = time.time() - days * 86400
+    freed = 0
+    for dp, dn, fn in os.walk(os.path.join(HERE, "screens")):
+        if os.path.basename(dp) not in names:
+            continue
+        run = os.path.dirname(dp)
+        if os.path.exists(os.path.join(run, ".keep")):
+            rel = os.path.relpath(run, HERE)
+            if rel not in res["protected"]:
+                res["protected"].append(rel)
+            dn[:] = []
+            continue
+        for f in fn:
+            p = os.path.join(dp, f)
+            try:
+                if os.path.getmtime(p) >= cutoff:
+                    continue
+                size = os.path.getsize(p)
+                if not dry:
+                    os.remove(p)
+                freed += size
+                res["files"] += 1
+                res["removed"].append(os.path.relpath(p, HERE))
+            except OSError:
+                continue
+    res["mb"] = round(freed / 1048576, 1)
+    return res
+
+
+def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dict | None = None, overview: list | None = None, cfg: dict | None = None):
+    prev = previous_cases(outdir)
+    lines = [f"# Batch TMS QA — {started:%Y-%m-%d %H:%M} ({slot})", "",
+             "Chỉ đọc, tài khoản test trong `.env`. Giờ theo giờ máy.", "",
+             "| Job | Kết quả | PASS | FAIL | BLOCKED | SKIP | Phút | Thư mục kết quả |", "|---|---|---|---|---|---|---|---|"]
+    for j in jobs:
+        c = j.get("counts", {})
+        lines.append(f"| {j['name']} | {j['status']} | {c.get('PASS', 0)} | {c.get('FAIL', 0)} | {c.get('BLOCKED', 0)} | {c.get('SKIP', 0)} | "
+                     f"{j.get('minutes', '')} | `{os.path.dirname(os.path.dirname(j['results_file'])) if j['results_file'] else '-'}` |")
+    lines.append("")
+    for j in jobs:
+        lines.append(f"## {j['name']}")
+        if j["note"]:
+            lines.append(f"- Ghi chú: {j['note']}")
+        if j["fails"]:
+            lines.append(f"- Ca FAIL: {', '.join(j['fails'])}")
+        if j["blocked"]:
+            lines.append(f"- Ca BLOCKED: {', '.join(j['blocked'])}")
+        before, now = prev.get(j["name"], {}), {case_key(k): v for k, v in j.get("cases", {}).items()}
+        if before and now:
+            worse = sorted(k for k, v in now.items() if v in ("FAIL", "BLOCKED") and before.get(k) == "PASS")
+            better = sorted(k for k, v in now.items() if v == "PASS" and before.get(k) in ("FAIL", "BLOCKED"))
+            lines.append(f"- So với lượt trước: xấu đi {worse or 'không có'}; tốt lên {better or 'không có'}")
+        elif not before:
+            lines.append("- So với lượt trước: chưa có lượt trước để so.")
+        lines.append(f"- Log chi tiết: `{j.get('log') or 'job_' + j['name'] + '.log'}`")
+        lines.append("")
+    if overview:
+        lines += ["## Kế hoạch chạy (file KE_HOACH_CHAY.xlsx)", "", "| Ticket | Bật | Trạng thái | Ca đã xong | Ghi chú |", "|---|---|---|---|---|"]
+        for o in overview:
+            lines.append(f"| {o['ticket']} | {'Có' if o['enabled'] else 'Không'} | {o['status']} | {o.get('done_text', '')} | {o.get('note', '')} |")
+        lines.append("")
+    if cfg is not None:
+        lines += ["## Token AI theo màn", ""] + [f"- {j['name']}: {tokmod.fmt(sum((j.get('ai_tokens') or {}).values()))}" for j in jobs]
+        lines += ["", "Batch chạy Playwright, không gọi AI nên token AI là 0 (số đo từ kết quả của script, không phải ước lượng).", ""]
+    if pr is not None:
+        lines.append("## Dọn dẹp video/trace cũ")
+        if not pr.get("enabled"):
+            lines.append("- Đang tắt (keep_days = 0).")
+        else:
+            verb = "sẽ xoá (chạy thử)" if pr.get("dry_run") else "đã xoá"
+            lines.append(f"- Quy tắc: video/trace cũ hơn {pr['keep_days']} ngày. Lượt này {verb} {pr['files']} file, {pr['mb']} MB.")
+            if pr.get("protected"):
+                lines.append(f"- Được giữ nguyên (có .keep): {', '.join(pr['protected'])}")
+        lines.append("")
+    md = "\n".join(lines)
+    with open(os.path.join(outdir, "summary.md"), "w", encoding="utf-8") as f:
+        f.write(md)
+    with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump({"slot": slot, "started": started.isoformat(timespec="seconds"), "jobs": jobs}, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(OUT_ROOT, "LATEST.md"), "w", encoding="utf-8") as f:
+        f.write(md)
+
+
+LABEL = {"continue": "tiếp", "skip": "bỏ qua", "stop": "dừng", "retry": "thử lại"}
+EMOJI = {"continue": "✅", "skip": "⏭️", "stop": "🛑", "retry": "🔁"}
+TERMINAL = ("PASS", "FAIL", "BLOCKED", "SKIP", "SKIPPED", "NOT_RUN")
+
+
+class Notifier:
+    """Thông báo & hỏi-đáp qua Slack (DM). Lỗi Slack KHÔNG BAO GIỜ làm hỏng batch; không cấu hình thì im lặng.
+    Mỗi tin chính (bắt đầu, tiến độ, câu hỏi, tổng kết) kèm dòng Token."""
+
+    def __init__(self, cfg: dict, slot: str, started: datetime):
+        sc = cfg.get("slack", {})
+        self.cfg = cfg
+        self.slack = None
+        self.slot, self.started = slot, started
+        self.hb = max(0.05, float(sc.get("heartbeat_min", 60))) * 60
+        self.ask_min = float(sc.get("ask_timeout_min", 30))
+        self.state = {"total": 0, "done": 0, "current": "", "glob": "", "since": 0.0}
+        self._stop = threading.Event()
+        if sc.get("enabled", False):
+            creds = slack_notify.load_env()
+            if creds:
+                self.slack = slack_notify.Slack(*creds)
+            else:
+                log("Slack: đã bật trong config nhưng thiếu SLACK_BOT_TOKEN / SLACK_USER_ID trong .env -> chạy không có Slack.")
+        self.store = conflicts.ConflictStore() if self.slack else None  # câu hỏi "case không tự chạy được" đang chờ trả lời
+        self.pubs = pub.PublishStore() if self.slack else None  # lời đề nghị "đưa lên Drive + cập nhật Sheet" đang chờ y/n
+        self._warned_google = False
+        self.windows = cfg.get("windows", ["18:00-22:00", "04:00-06:00"])
+        self._clock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        return self.slack is not None
+
+    def say(self, text: str, thread_ts: str | None = None, footer: bool = False) -> str | None:
+        if not self.slack:
+            return None
+        if footer and self.cfg.get("slack", {}).get("token_footer"):  # mặc định TẮT: token được báo theo từng màn
+            text = text + "\n\n" + tokmod.footer(self.cfg)
+        try:
+            ts = self.slack.post(text, thread_ts)
+        except Exception as e:  # noqa: BLE001
+            ts = None
+            log(f"Slack: lỗi khi gửi ({type(e).__name__})")
+        if ts is None:
+            log("Slack: gửi tin thất bại (kiểm tra token / quyền / SLACK_USER_ID).")
+        return ts
+
+    def start(self, note: str = ""):
+        if not self.enabled:
+            return
+        self.say(f"🚀 *Batch TMS QA ({self.slot})* bắt đầu lúc {self.started:%H:%M}. Chỉ đọc. {note}"
+                 f"Mỗi {round(self.hb / 60)} phút tôi báo tiến độ 1 lần, xong sẽ gửi tổng kết.", footer=True)
+        threading.Thread(target=self._beat, daemon=True).start()
+
+    def _progress_text(self) -> str:
+        st = self.state
+        if not st.get("glob"):
+            return ""
+        try:
+            files = [f for f in glob.glob(os.path.join(HERE, st["glob"])) if os.path.getmtime(f) >= st["since"]]
+            if files:
+                return f" · ca đã xong trong lượt chạy hiện tại: {len(read_cases(max(files, key=os.path.getmtime)))}"
+        except OSError:
+            pass
+        return ""
+
+    def _beat(self):
+        while not self._stop.wait(self.hb):
+            st = self.state
+            mins = int((datetime.now() - self.started).total_seconds() // 60)
+            self.poll_conflicts()  # kiểm tra câu trả lời ở mỗi lần báo hằng giờ
+            self.poll_publish()
+            self.say(f"⏳ *Batch ({self.slot})* đang chạy {mins} phút. Job hiện tại: {st.get('current') or '-'}"
+                     f"{self._progress_text()} · đã xong {st['done']}/{st['total']} job."
+                     + (("\n" + self.pending_line()) if self.pending_line() else ""), footer=True)
+
+    def ask(self, text: str, options: list, until_ts: float) -> str | None:
+        """Hỏi qua Slack và chờ trả lời tới `until_ts`. Trả về continue/skip/stop/retry hoặc None (hết hạn / không có Slack)."""
+        if not self.slack:
+            return None
+        hint = " / ".join(f"`{LABEL[o]}` {EMOJI[o]}" for o in options)
+        wait_min = max(1, round((until_ts - time.time()) / 60))
+        ts = self.say(f"❓ {text}\nTrả lời trong thread hoặc bấm reaction: {hint}\n_(chờ tối đa khoảng {wait_min} phút)_", footer=True)
+        if ts is None:
+            return None
+        try:
+            d = self.slack.wait_decision(ts, until_ts)
+        except Exception as e:  # noqa: BLE001
+            log(f"Slack: lỗi khi chờ trả lời ({type(e).__name__})")
+            return None
+        self.say(f"Đã nhận: *{LABEL.get(d, '(hết hạn, không có trả lời)')}*" if d else "⌛ Hết hạn chờ, không có trả lời.", ts)
+        return d if d in options else None
+
+    # ---- câu hỏi "case không tự chạy được" (KHÔNG đứng chờ; trả lời được thu ở mỗi lần báo hằng giờ và trước khi sang ticket khác)
+    def raise_conflict(self, ticket: str, tc: str, problem: str, tried: str, need: str) -> dict | None:
+        if not self.slack or not self.store:
+            return None
+        with self._clock:
+            if self.store.find_open(ticket, tc):
+                return None  # đã có câu hỏi đang mở cho ca này
+            c = self.store.create(ticket, tc, problem, tried, need)
+            try:
+                ok = conflicts.post_conflict(self.store, self.slack, c)
+            except Exception as e:  # noqa: BLE001
+                ok = False
+                log(f"Slack: lỗi khi gửi câu hỏi ({type(e).__name__})")
+            if not ok:
+                c["status"] = "unsent"
+                self.store.save()
+                return None
+            return c
+
+    def poll_conflicts(self):
+        """Thu trả lời (chỉ từ đúng SLACK_USER_ID). Ngoài khung giờ chạy: báo 🕓 và để khung kế tiếp xử lý."""
+        if not self.slack or not self.store:
+            return
+        with self._clock:
+            try:
+                got = conflicts.collect_replies(self.store, self.slack, self.slack.user_id)
+            except Exception as e:  # noqa: BLE001
+                log(f"Slack: lỗi khi đọc trả lời ({type(e).__name__})")
+                return
+            now = datetime.now()
+            if got and not conflicts.in_window(now, self.windows):
+                nxt = conflicts.next_window_text(now, self.windows)
+                for c, _a, _i in got:
+                    self.say(conflicts.build_ack_message("deferred", next_window=nxt), c["ts"])
+
+    # ---- đưa bằng chứng lên Drive + cập nhật Sheet (chỉ khi bạn trả lời `y`)
+    def offer_publish(self, ticket: str, tab: str, st: dict, run_dirs: list):
+        """Sau tin kết quả + link báo cáo: hỏi y/n trong thread. Không đứng chờ; không trả lời = không làm gì."""
+        if not self.slack or not self.pubs:
+            return
+        why = pub.config_problem(pub.load_cfg())
+        if why:
+            if not self._warned_google:
+                self._warned_google = True
+                self.say(f"ℹ️ Chưa đưa bằng chứng lên Drive/Sheet được: {why}.")
+            return
+        sig = pub.PublishStore.signature(ticket, st.get("cases", {}))
+        if self.pubs.find(sig):
+            return  # đã hỏi cho đúng kết quả này
+        files = pub.collect_files(run_dirs)
+        cases = pub.case_rows(run_dirs)
+        o = self.pubs.create(sig, ticket, tab, [os.path.relpath(d, HERE) for d in run_dirs])
+        ts = self.say(pub.build_offer_message(ticket, tab, len(files), sum(f[2] for f in files), len(cases)))
+        if not ts:
+            o["status"] = "unsent"
+        else:
+            o["channel"], o["ts"] = self.slack.channel or "", ts
+        self.pubs.save()
+
+    def poll_publish(self):
+        """Chỉ THU câu trả lời y/n (an toàn gọi từ luồng báo hằng giờ); việc upload làm ở process_publish() trong luồng chính."""
+        if not self.slack or not self.pubs:
+            return
+        with self._clock:
+            try:
+                pub.collect_answers(self.pubs, self.slack, self.slack.user_id)
+            except Exception as e:  # noqa: BLE001
+                log(f"Slack: lỗi khi đọc trả lời y/n ({type(e).__name__})")
+
+    def process_publish(self):
+        if not self.slack or not self.pubs:
+            return
+        self.poll_publish()
+        for o in self.pubs.answered():
+            t = o["ticket"]
+            if o["status"] == "no":
+                self.say(pub.build_ack_message("no", ticket=t), o["ts"])
+                o["status"] = "declined"
+                self.pubs.save()
+                continue
+            o["status"] = "running"
+            self.pubs.save()
+            self.say(pub.build_ack_message("yes_start"), o["ts"])
+            try:
+                cfg = pub.load_cfg()
+                why = pub.config_problem(cfg)
+                if why:
+                    raise RuntimeError(why)
+                run_dirs = [os.path.join(HERE, d) for d in o["run_dirs"]]
+                g = pub.Google(cfg)
+                up = g.upload(t, pub.collect_files(run_dirs))
+                folder = up["run_links"].get(os.path.basename(run_dirs[-1]), "")
+                updates = pub.build_updates(pub.case_rows(run_dirs), folder, self.cfg.get("publish", {}).get("status_map"))
+                sh = g.write_sheet(o["tab"], updates)
+                if sh["error"]:
+                    raise RuntimeError(sh["error"])
+                self.say(pub.build_ack_message("done", ticket=t, folder_link=folder, sent=up["sent"], skipped=up["skipped"],
+                                               updated=sh["updated"], missing=sh["missing"], report_link=up["report_link"]), o["ts"])
+                o["status"] = "done"
+            except Exception as e:  # noqa: BLE001  (không đưa chi tiết lỗi có thể chứa thông tin nhạy cảm; chỉ tên lỗi + lý do cấu hình)
+                why = str(e) if isinstance(e, RuntimeError) else type(e).__name__
+                self.say(pub.build_ack_message("error", ticket=t, why=why[:150]), o["ts"])
+                o["status"] = "failed"
+                log(f"Publish {t}: lỗi {type(e).__name__}")
+            self.pubs.save()
+
+    def pending_line(self) -> str:
+        return conflicts.pending_line(self.store.pending()) if self.store else ""
+
+    def apply_answers(self, state: dict):
+        """Áp các trả lời đã thu vào tiến độ ticket: skip -> SKIPPED; stop -> dừng ticket; thông tin -> chạy lại ca với thông tin đó."""
+        if not self.store:
+            return
+        with self._clock:
+            for c in self.store.answered():
+                st = state.get(c["ticket"])
+                key = case_key(c["tc"])
+                if st is None:
+                    self.store.mark_done(c)
+                    continue
+                if c["action"] == conflicts.SKIP:
+                    st["cases"][key] = "SKIPPED"
+                    self.say(conflicts.build_ack_message(conflicts.SKIP, tc=c["tc"]), c["ts"])
+                elif c["action"] == conflicts.STOP:
+                    st["stopped"] = True
+                    rem = [x for x in st.get("target", []) if st["cases"].get(x) not in TERMINAL]
+                    self.say(conflicts.build_ack_message(conflicts.STOP, ticket=c["ticket"], remaining=len(rem)), c["ts"])
+                else:
+                    st["cases"].pop(key, None)  # bỏ kết quả cũ -> ca này nằm trong danh sách còn lại, chạy lại ở lần sau
+                    st.setdefault("hints", {})[key] = c["answer"]  # dữ liệu, không phải lệnh; script đọc qua TMS_QA_HINTS_FILE nếu hỗ trợ
+                    if st.get("status") == "XONG":
+                        st["status"] = "CHẠY DỞ"
+                    now = datetime.now()
+                    when = f"{now:%H:%M}" if conflicts.in_window(now, self.windows) else conflicts.next_window_text(now, self.windows)
+                    self.say(conflicts.build_ack_message(conflicts.INFO, tc=c["tc"], rerun_time=when), c["ts"])
+                self.store.mark_done(c)
+
+    def screen_done(self, res: dict, label: str, outdir: str, done_txt: str = "", cum: dict | None = None):
+        """Gửi NGAY khi chạy xong một màn (ticket): kết quả màn đó, đường dẫn báo cáo và số token đã tiêu tốn cho màn đó."""
+        if not self.enabled:
+            return
+        c = res.get("counts", {})
+        tk = res.get("ai_tokens") or {"in": 0, "out": 0}
+        used = tk["in"] + tk["out"]
+        ok = res["status"] == "DONE" and not res.get("fails")
+        icon = "✅" if ok else ("⚠️" if res["status"] == "DONE" else "❌")
+        lines = [f"{icon} *Màn {label}* xong — {res.get('plan_status') or res['status']}" + (f" ({done_txt} ca)" if done_txt else "")
+                 + f" · mất {res.get('minutes', '?')} phút.",
+                 f"✅ {c.get('PASS', 0)} · ❌ {c.get('FAIL', 0)} · ⛔ {c.get('BLOCKED', 0)} · ⏭️ {c.get('SKIP', 0)}"
+                 + (f" — FAIL: {', '.join(res['fails'])}" if res.get("fails") else "")]
+        if res.get("note"):
+            lines.append(f"Ghi chú: {res['note']}")
+        waiting = [c for c in (self.store.pending() if self.store else []) if c["ticket"] == label]
+        if waiting:  # ca đang chờ trả lời được tính vào "Chưa chạy"
+            lines.append(f"⏳ Chưa chạy: {len(waiting)} ca (đang chờ bạn trả lời)")
+            lines.append(self.pending_line())
+        try:
+            before, now = previous_cases(outdir).get(label, {}), {case_key(k): v for k, v in res.get("cases", {}).items()}
+            if before and now:
+                worse = sorted(k for k, v in now.items() if v in ("FAIL", "BLOCKED") and before.get(k) == "PASS")
+                better = sorted(k for k, v in now.items() if v == "PASS" and before.get(k) in ("FAIL", "BLOCKED"))
+                if worse:
+                    lines.append(f"⚠️ Mới xấu đi so với lượt trước: {', '.join(worse)}")
+                if better:
+                    lines.append(f"👍 Đã tốt lên: {', '.join(better)}")
+        except Exception:  # noqa: BLE001
+            pass
+        rp = res.get("report")
+        if rp:
+            path = os.path.join(HERE, rp["html"]) if rp.get("html") else ""
+            link = report_link(self.cfg, path)
+            if rp.get("skipped"):
+                lines.append(f"📄 Không viết báo cáo mới: {rp['note']}. Báo cáo hiện có: " + (f"👉 {link}" if link else f"`{path}`"))
+            elif path:
+                kind = "do Claude viết" if rp.get("ai") else "bản cơ bản, không AI"
+                lines.append(f"📄 *Báo cáo* ({kind}): " + (f"👉 {link} (bấm được khi đang dùng máy này)" if link else f"`{path}` (mở trên máy này)"))
+                lines.append("   (Muốn link Artifact trên claude.ai: nhờ Claude Code \"publish báo cáo mới nhất\".)")
+            if rp.get("note") and not rp.get("skipped"):
+                lines.append(f"   ⚠️ {rp['note']}")
+        u = (rp or {}).get("usage") if rp and not rp.get("skipped") else None
+        if u:
+            lines.append(f"🔢 *Token Claude đã dùng để viết báo cáo màn này: {tokmod.fmt(u['in'] + u['out'])}* (vào {tokmod.fmt(u['in'])} · ra {tokmod.fmt(u['out'])})"
+                         f" · đọc lại cache {tokmod.fmt(u.get('cache_read', 0))} (không tính) · {rp.get('turns', 0)} lượt xử lý · ≈ ${u.get('cost', 0):.2f} (quy đổi theo giá API)")
+        else:
+            t = f"🔢 *Token AI đã tiêu tốn để chạy màn này: {tokmod.fmt(used)}* (vào {tokmod.fmt(tk['in'])} · ra {tokmod.fmt(tk['out'])})"
+            if used == 0:
+                t += " — không gọi AI cho màn này."
+            lines.append(t)
+        if cum and (cum["in"] + cum["out"]) != used:
+            lines.append(f"   Tích lũy qua các lượt chạy của màn này: {tokmod.fmt(cum['in'] + cum['out'])}.")
+        self.say("\n".join(lines))
+
+    def finish(self, jobs: list, pr: dict | None, outdir: str, overview: list | None = None):
+        if not self.enabled:
+            return
+        self._stop.set()
+        prev = previous_cases(outdir)
+        mins = round((datetime.now() - self.started).total_seconds() / 60)
+        lines = [f"🏁 *Batch TMS QA ({self.slot})* xong lúc {datetime.now():%H:%M} (mất {mins} phút)."]
+        for j in jobs:
+            c = j.get("counts", {})
+            lines.append(f"• *{j['name']}* — {j.get('plan_status') or j['status']}: ✅ {c.get('PASS', 0)} · ❌ {c.get('FAIL', 0)} · ⛔ {c.get('BLOCKED', 0)} · ⏭️ {c.get('SKIP', 0)}"
+                         + (f"\n   FAIL: {', '.join(j['fails'])}" if j.get("fails") else "")
+                         + (f"\n   Ghi chú: {j['note']}" if j.get("note") else ""))
+            before, now = prev.get(j["name"], {}), {case_key(k): v for k, v in j.get("cases", {}).items()}
+            if before and now:
+                worse = sorted(k for k, v in now.items() if v in ("FAIL", "BLOCKED") and before.get(k) == "PASS")
+                better = sorted(k for k, v in now.items() if v == "PASS" and before.get(k) in ("FAIL", "BLOCKED"))
+                if worse:
+                    lines.append(f"   ⚠️ Mới xấu đi so với lượt trước: {', '.join(worse)}")
+                if better:
+                    lines.append(f"   👍 Đã tốt lên: {', '.join(better)}")
+        if overview:
+            lines.append("📋 *Kế hoạch:* " + " · ".join(f"{o['ticket']} {o['status']}" + (f" ({o['done_text']})" if o.get("done_text") else "") for o in overview if o["enabled"]))
+        if self.pending_line():
+            lines.append(self.pending_line())
+        if pr and pr.get("enabled") and pr.get("files"):
+            lines.append(f"🧹 Dọn video/trace cũ: {pr['files']} file, {pr['mb']} MB.")
+        lines.append(f"Chi tiết: `{os.path.relpath(os.path.join(outdir, 'summary.md'), HERE)}`")
+        tin = sum((j.get("ai_tokens") or {}).get("in", 0) for j in jobs)
+        tout = sum((j.get("ai_tokens") or {}).get("out", 0) for j in jobs)
+        lines.append(f"🔢 Token AI cả lượt: *{tokmod.fmt(tin + tout)}* (vào {tokmod.fmt(tin)} · ra {tokmod.fmt(tout)}).")
+        self.say("\n".join(lines), footer=True)
+
+    def close(self):
+        self._stop.set()
+
+
+def _stub(job: dict, status: str, note: str) -> dict:
+    return {"name": job["name"], "script": job["script"], "started": datetime.now().isoformat(timespec="seconds"), "status": status,
+            "counts": {}, "fails": [], "blocked": [], "results_file": "", "note": note, "log": ""}
+
+
+def log_tail(path: str, n: int = 3, width: int = 220) -> str:
+    try:
+        lines = [x.strip() for x in open(path, encoding="utf-8", errors="replace") if x.strip()]
+    except OSError:
+        return ""
+    return " ⏎ ".join(x[:width] for x in lines[-n:])
+
+
+def run_with_asking(job: dict, cfg: dict, outdir: str, dl: datetime | None, nt: Notifier, extra_args: list | None = None,
+                    context=None) -> tuple:
+    """Chạy 1 job; nếu lỗi (không đăng nhập được / timeout / không có kết quả) thì hỏi qua Slack.
+    Trả về (kết quả, có_nên_dừng_cả_batch)."""
+    name = job["name"]
+    tries, stop = 0, False
+    while True:
+        res = run_job(job, cfg, outdir, dl, extra_args, tag=(f"_thu{tries}" if tries else ""))
+        if res["status"] in ("LOGIN_FAILED", "TIMEOUT", "ERROR") and nt.enabled and tries < 2:
+            blocking = res["status"] == "LOGIN_FAILED"
+            limit = time.time() + 170 * 60  # tác vụ Windows bị giới hạn 3 giờ
+            soft = time.time() + nt.ask_min * 60  # tính NGAY LÚC HỎI (job có thể đã chạy rất lâu)
+            until = min(dl.timestamp(), limit) if (blocking and dl) else (min(limit, soft) if blocking else soft)
+            tail = log_tail(os.path.join(outdir, res["log"])) if res.get("log") else ""
+            ctx = context(res) if callable(context) else (context or "")  # tính SAU khi chạy để số liệu đúng thực tế
+            d = nt.ask(f"Job *{name}* gặp vấn đề.\n• Lỗi: {res['status']} — {res['note']}{ctx}\n"
+                       f"• Lượt chạy vừa rồi làm được: {len(res.get('cases', {}))} ca\n"
+                       + (f"• Log cuối: `{tail}`\n" if tail else "") + "Làm gì tiếp?", ["retry", "skip", "stop"], until)
+            if d == "retry":
+                tries += 1
+                continue
+            if d == "stop" or (d is None and blocking):
+                res["note"] += " | " + ("dừng theo yêu cầu qua Slack" if d == "stop" else "hết hạn chờ xác nhận nên dừng")
+                stop = True
+        break
+    return res, stop
+
+
+def orchestrate(cfg: dict, args, outdir: str, deadline: datetime | None, nt: Notifier) -> list:
+    """CHẾ ĐỘ CŨ (không có file kế hoạch): chạy các job bật trong config.json lần lượt; hỏi qua Slack khi cần.
+    - Việc ở mức testcase/job (cần xác nhận trước khi chạy, job lỗi/timeout): hết hạn không trả lời -> BỎ QUA, chạy job kế tiếp.
+    - Việc không thể đi tiếp (không đăng nhập được): chờ trả lời tới hết khung giờ rồi mới dừng."""
+    jobs = [j for j in cfg.get("jobs", []) if j.get("enabled", False) and (not args.only or j["name"] == args.only)]
+    nt.state.update(total=len(jobs), done=0, current="")
+    out: list = []
+    stop = False
+    for job in jobs:
+        name = job["name"]
+        if stop:
+            out.append(_stub(job, "NOT_RUN", "batch đã dừng trước khi tới job này"))
+            continue
+        dl = None if args.force else deadline
+        if job.get("confirm_before") or "--allow-create" in job.get("args", []):
+            if not nt.enabled:
+                out.append(_stub(job, "SKIPPED", "cần xác nhận trước khi chạy nhưng chưa cấu hình Slack"))
+                continue
+            d = nt.ask(f"Job *{name}* cần xác nhận trước khi chạy (có thể ghi dữ liệu `[QA-AI]`). Chạy không?", ["continue", "skip", "stop"],
+                       time.time() + nt.ask_min * 60)
+            if d == "stop":
+                out.append(_stub(job, "SKIPPED", "dừng theo yêu cầu qua Slack"))
+                stop = True
+                continue
+            if d != "continue":
+                out.append(_stub(job, "SKIPPED", "không được xác nhận qua Slack -> bỏ qua, chạy job kế tiếp"))
+                continue
+        nt.state.update(current=name, glob=job["results_glob"].replace("results.json", "progress.json"), since=time.time())
+        res, stop_now = run_with_asking(job, cfg, outdir, dl, nt)
+        stop = stop or stop_now
+        out.append(res)
+        if res["status"] == "DONE":
+            attach_report(cfg, nt, res, name, name, [run_dir_of(res)])
+        nt.screen_done(res, name, outdir)
+        nt.state.update(done=nt.state["done"] + 1, current="")
+    return out
+
+
+# ---------------------------------------------------------------- CHẾ ĐỘ KẾ HOẠCH (file Excel)
+_cases_cache: dict = {}
+
+
+def script_cases(job: dict):
+    """Hỏi script có những ca nào (--list-cases). None nếu script chưa hỗ trợ (khi đó chạy cả ticket, không chạy tiếp từng ca được)."""
+    s = job["script"]
+    if s in _cases_cache:
+        return _cases_cache[s]
+    info = None
+    try:
+        p = subprocess.run([sys.executable, "-X", "utf8", s, "--list-cases"], cwd=HERE, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=90, creationflags=NO_WINDOW, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        for line in reversed(p.stdout.strip().splitlines()):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(d, dict) and "auto" in d:
+                info = {"auto": [str(x) for x in d["auto"]], "manual": [str(x) for x in d.get("manual", [])]}
+                break
+    except (subprocess.TimeoutExpired, OSError):
+        pass
+    _cases_cache[s] = info
+    return info
+
+
+def merge_cases(st: dict, cases: dict):
+    for k, v in cases.items():
+        if v in TERMINAL:
+            st["cases"][case_key(k)] = v
+
+
+def counts_of(cases: dict) -> dict:
+    c: dict = {}
+    for v in cases.values():
+        c[v] = c.get(v, 0) + 1
+    return c
+
+
+def recover_interrupted(st: dict, job: dict) -> bool:
+    """Lượt trước bị ngắt giữa chừng (máy tắt / bị tắt tiến trình): lấy các ca đã xong từ progress.json (hoặc results.json nếu kịp ghi)."""
+    since = st.get("run_started") or 0
+    rf = [f for f in glob.glob(os.path.join(HERE, job["results_glob"])) if os.path.getmtime(f) >= since]
+    pf = [f for f in glob.glob(os.path.join(HERE, job["results_glob"].replace("results.json", "progress.json"))) if os.path.getmtime(f) >= since]
+    best = rf or pf
+    if best:
+        merge_cases(st, read_cases(max(best, key=os.path.getmtime)))
+    return bool(best)
+
+
+def done_text(st: dict, target) -> str:
+    done = {c for c, s in st["cases"].items() if s in TERMINAL}
+    if target:
+        return f"{len([c for c in target if c in done])}/{len(target)}"
+    return f"{len(done)}/?" if done else ""
+
+
+def row_updates(st: dict, target) -> dict:
+    c = counts_of(st["cases"])
+    return {"Trạng thái": st["status"], "Ca đã xong": done_text(st, target), "Lần chạy cuối": st.get("last_run", ""),
+            "Kết quả": (f"PASS {c.get('PASS', 0)} · FAIL {c.get('FAIL', 0)} · BLOCKED {c.get('BLOCKED', 0)} · SKIP {c.get('SKIP', 0)}" if c else ""),
+            "Ghi chú batch": st.get("note", ""),
+            "Token AI đã dùng": tokmod.fmt(sum((st.get("ai_tokens") or {}).values())),
+            "Báo cáo": st.get("report_path", "")}
+
+
+def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt: Notifier, window_id: str, plan_path: str):
+    """Đọc file kế hoạch; mỗi dòng bật: CHƯA CHẠY -> chạy hết; CHẠY DỞ -> chạy tiếp các ca còn thiếu; XONG -> bỏ qua.
+    Trả về (kết quả các job đã chạy, tổng quan toàn bộ dòng kế hoạch)."""
+    rows, err = planmod.read_plan(plan_path)
+    if err:
+        log("Kế hoạch: " + err)
+        nt.say(f"⚠️ Batch ({nt.slot}) không đọc được file kế hoạch: {err}. Lượt này không chạy gì.", footer=True)
+        return [], []
+    state = planmod.load_state()
+    jobs_by = {j["name"]: j for j in cfg.get("jobs", [])}
+    rows = sorted(rows, key=lambda r: (r["priority"], r["row"]))
+    pend = [r for r in rows if r["enabled"] and (not args.only or r["ticket"] == args.only)]
+    nt.state.update(total=len(pend), done=0, current="")
+    dl = None if args.force else deadline
+    out, overview, updates, log_rows = [], [], {}, []
+    stop = False
+    for r in rows:
+        t = r["ticket"]
+        st = state.setdefault(t, planmod.new_state())
+        job = jobs_by.get(t)
+        nt.poll_conflicts()  # kiểm tra câu trả lời trước khi chuyển sang ticket
+        nt.apply_answers(state)
+        nt.process_publish()
+        ov = {"ticket": t, "enabled": r["enabled"], "status": st["status"], "done_text": "", "note": ""}
+        overview.append(ov)
+        if not r["enabled"] or (args.only and t != args.only):
+            ov["note"] = "tắt (Bật = Không)" if not r["enabled"] else "không nằm trong --only"
+            ov["done_text"] = done_text(st, r["cases"])
+            continue
+        if job is None:
+            st.update(status="THIẾU SCRIPT", note="chưa có job/script cho ticket này trong batch/config.json (xem docs/QUY_TRINH_BATCH.md mục 6)")
+            ov.update(status=st["status"], note=st["note"])
+            updates[r["row"]] = row_updates(st, r["cases"])
+            continue
+        # người dùng đặt lại ô Trạng thái = CHƯA CHẠY để chạy lại
+        if r["status_cell"] == "CHƯA CHẠY" and st.get("written") and st["written"] != "CHƯA CHẠY":
+            state[t] = st = planmod.new_state()
+            log(f"{t}: người dùng đặt lại trạng thái -> chạy lại từ đầu")
+        # lặp lại mỗi khung giờ: XONG ở khung giờ trước thì làm lại
+        if r["repeat"] == "window" and st["status"] == "XONG" and st.get("window") != window_id:
+            st.update(status="CHƯA CHẠY", cases={}, note="", runs=[])
+        # lượt trước bị ngắt giữa chừng
+        if st["status"] == "ĐANG CHẠY":
+            got = recover_interrupted(st, job)
+            st.update(status="CHẠY DỞ" if st["cases"] else "CHƯA CHẠY", note="lượt trước bị ngắt giữa chừng" + (", đã lấy lại tiến độ" if got else ""))
+        info = script_cases(job)
+        target = r["cases"] or (info["auto"] if info else None)
+        if r["cases"] and info:
+            unknown = [c for c in r["cases"] if c not in info["auto"] + info["manual"]]
+            if unknown:
+                st["note"] = f"ca không có trong script: {', '.join(unknown)}"
+        st["target"] = list(target) if target is not None else []
+        if st.get("stopped"):  # người dùng trả lời "dừng" qua Slack: các ca còn lại ghi NOT_RUN
+            for c_ in st["target"]:
+                if st["cases"].get(c_) not in TERMINAL:
+                    st["cases"][c_] = "NOT_RUN"
+            st.update(status="XONG", note="dừng theo yêu cầu qua Slack; ca còn lại ghi NOT_RUN")
+            ov.update(status=st["status"], done_text=done_text(st, target), note=st["note"])
+            updates[r["row"]] = row_updates(st, target)
+            continue
+        done = {c for c, s in st["cases"].items() if s in TERMINAL}
+        remaining = [c for c in target if c not in done] if target is not None else None
+        ov["done_text"] = done_text(st, target)
+        if st["status"] == "XONG" and (remaining is None or not remaining):
+            ov.update(status="XONG", note="đã xong — bỏ qua")
+            updates[r["row"]] = row_updates(st, target)
+            continue
+        if remaining is not None and not remaining and st["cases"]:
+            st.update(status="XONG", window=window_id)
+            ov.update(status="XONG", note="mọi ca đã có kết quả")
+            updates[r["row"]] = row_updates(st, target)
+            continue
+        if stop or (dl and datetime.now() >= dl):
+            ov.update(status=st["status"], note="chưa kịp chạy (hết khung giờ/đã dừng) — lượt sau chạy tiếp")
+            updates[r["row"]] = row_updates(st, target)
+            continue
+        # job cần xác nhận trước (ghi dữ liệu)
+        if job.get("confirm_before") or "--allow-create" in job.get("args", []):
+            if not nt.enabled:
+                ov.update(status=st["status"], note="cần xác nhận qua Slack nhưng chưa cấu hình Slack — bỏ qua")
+                continue
+            d = nt.ask(f"Ticket *{t}* (tab Sheet: {r['tab'] or '-'}) cần xác nhận trước khi chạy (có thể ghi dữ liệu `[QA-AI]`).\n"
+                       f"• Ca còn lại: {', '.join(remaining[:15]) if remaining else 'tất cả'}\nChạy không?", ["continue", "skip", "stop"], time.time() + nt.ask_min * 60)
+            if d == "stop":
+                stop = True
+            if d != "continue":
+                ov.update(status=st["status"], note="không được xác nhận qua Slack — bỏ qua")
+                continue
+        # ---- chạy
+        resume = bool(st["cases"]) or bool(r["cases"])
+        extra = ["--cases", ",".join(remaining)] if (resume and remaining) else []
+        st.update(status="ĐANG CHẠY", run_started=time.time(), window=window_id, note="")
+        planmod.save_state(state)
+        ok, _ = planmod.write_back(plan_path, {r["row"]: {"Trạng thái": "ĐANG CHẠY"}})
+        if ok:
+            st["written"] = "ĐANG CHẠY"
+        nt.state.update(current=t, glob=job["results_glob"].replace("results.json", "progress.json"), since=time.time())
+        def ctx(res, t=t, st=st, target=target, tab=r["tab"]):
+            got = {c for c, s_ in st["cases"].items() if s_ in TERMINAL} | {case_key(k) for k, v in res.get("cases", {}).items() if v in TERMINAL}
+            rem = [c for c in target if c not in got] if target is not None else None
+            n = len([c for c in target if c in got]) if target else len(got)
+            return (f"\n• Ticket: {t} (tab Sheet: {tab or '-'})\n• Tiến độ ticket: {n}/{len(target) if target else '?'} ca"
+                    + (f"; còn lại: {', '.join(rem[:15])}" if rem else ""))
+        res, stop_now = run_with_asking(job, cfg, outdir, dl, nt, extra, ctx)
+        stop = stop or stop_now
+        if res["status"] == "SKIPPED":
+            st["status"] = "CHẠY DỞ" if st["cases"] else "CHƯA CHẠY"
+            st["note"] = res["note"]
+        else:
+            merge_cases(st, res.get("cases", {}))
+            st["last_run"] = planmod.now_text()
+            st["runs"] = (st.get("runs", []) + [{"dir": os.path.dirname(os.path.dirname(res["results_file"])) if res["results_file"] else "",
+                                                 "when": st["last_run"], "status": res["status"], "counts": res["counts"]}])[-20:]
+            done = {c for c, s in st["cases"].items() if s in TERMINAL}
+            remaining = [c for c in target if c not in done] if target is not None else None
+            if res["status"] == "LOGIN_FAILED" and not done:
+                st["status"] = "LỖI"
+            elif (remaining is not None and not remaining) or (remaining is None and res["status"] == "DONE"):
+                st["status"] = "XONG"
+            else:
+                st["status"] = "CHẠY DỞ" if done else "LỖI"
+            st["note"] = res["note"] or ("còn thiếu: " + ", ".join(remaining[:15]) if remaining else "")
+        res["plan_status"] = st["status"]
+        res["counts"], res["cases"] = counts_of(st["cases"]), dict(st["cases"])
+        res["fails"] = sorted(k for k, v in st["cases"].items() if v == "FAIL")
+        res["blocked"] = sorted(k for k, v in st["cases"].items() if v == "BLOCKED")
+        out.append(res)
+        raise_blocked_conflicts(nt, t, st, res)
+        if st["status"] == "XONG" and res["status"] == "DONE":
+            attach_report(cfg, nt, res, t, r["tab"], [os.path.join(HERE, x["dir"]) for x in st.get("runs", []) if x.get("dir")], st)
+        tk = res.get("ai_tokens") or {"in": 0, "out": 0}
+        cum = st.get("ai_tokens") or {"in": 0, "out": 0}
+        st["ai_tokens"] = {"in": cum["in"] + tk["in"], "out": cum["out"] + tk["out"]}
+        nt.screen_done(res, t, outdir, done_text(st, target), st["ai_tokens"] if len(st.get("runs", [])) > 1 else None)
+        if st["status"] == "XONG" and res["status"] == "DONE":
+            nt.offer_publish(t, r["tab"], st, [os.path.join(HERE, x["dir"]) for x in st.get("runs", []) if x.get("dir")])
+        nt.state.update(done=nt.state["done"] + 1, current="")
+        ov.update(status=st["status"], done_text=done_text(st, target), note=st["note"])
+        updates[r["row"]] = row_updates(st, target)
+        log_rows.append([planmod.now_text(), nt.slot, t, f"PASS {res['counts'].get('PASS', 0)} · FAIL {res['counts'].get('FAIL', 0)} · BLOCKED {res['counts'].get('BLOCKED', 0)}",
+                         st["status"], tokmod.fmt(tk["in"] + tk["out"]), tokmod.fmt(sum((st.get("ai_tokens") or {}).values())), st["note"]])
+        planmod.save_state(state)
+    # ghi lại vào file Excel (nếu file đang mở trong Excel thì để lượt sau)
+    ok, why = planmod.write_back(plan_path, updates, log_rows)
+    if ok:
+        for r in rows:
+            if r["row"] in updates and r["ticket"] in state:
+                state[r["ticket"]]["written"] = updates[r["row"]]["Trạng thái"]
+    else:
+        log(f"Kế hoạch: chưa ghi lại được vào file Excel — {why}")
+        nt.say(f"ℹ️ Chưa ghi trạng thái vào file kế hoạch: {why}. Tiến độ vẫn lưu ở plan_state.json.")
+    planmod.save_state(state)
+    return out, overview
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Batch TMS QA theo lịch (chỉ đọc)")
+    ap.add_argument("--slot", default="manual", help="nhãn lượt chạy: evening / morning / manual")
+    ap.add_argument("--force", action="store_true", help="bỏ qua kiểm tra khung giờ")
+    ap.add_argument("--only", default="", help="chỉ chạy job có tên này (vd HSERP-1128)")
+    ap.add_argument("--config", default=os.path.join(BATCH_DIR, "config.json"))
+    ap.add_argument("--prune-only", action="store_true", help="chỉ dọn video/trace cũ, không chạy test")
+    ap.add_argument("--dry-run", action="store_true", help="với --prune-only: chỉ liệt kê, không xoá")
+    ap.add_argument("--plan-init", action="store_true", help="tạo file kế hoạch Excel mẫu nếu chưa có")
+    ap.add_argument("--plan-status", action="store_true", help="in tình trạng kế hoạch rồi thoát")
+    ap.add_argument("--no-plan", action="store_true", help="bỏ qua file kế hoạch, chạy các job bật trong config.json")
+    args = ap.parse_args()
+
+    with open(args.config, encoding="utf-8") as f:
+        cfg = json.load(f)
+    pc = cfg.get("plan", {})
+    plan_path = os.path.join(HERE, pc.get("file", "batch/KE_HOACH_CHAY.xlsx"))
+    if args.plan_init:
+        if os.path.exists(plan_path):
+            print("File kế hoạch đã có, không ghi đè:", plan_path)
+        else:
+            planmod.build_template(plan_path)
+            print("Đã tạo file kế hoạch mẫu:", plan_path)
+        return 0
+    if args.plan_status:
+        rows, err = planmod.read_plan(plan_path)
+        st = planmod.load_state()
+        print("Lỗi:", err) if err else None
+        for r in rows:
+            s = st.get(r["ticket"], planmod.new_state())
+            print(f"{'Bật ' if r['enabled'] else 'Tắt '} {r['ticket']:<11} ưu tiên {r['priority']:<4} {s['status']:<13} {done_text(s, r['cases'])} {s.get('note', '')}")
+        return 0
+    if args.prune_only:
+        r = prune(cfg, dry=args.dry_run)
+        log(f"Dọn dẹp ({'chạy thử' if args.dry_run else 'thật'}): {r['files']} file, {r['mb']} MB; giữ nguyên: {r['protected'] or 'không có'}")
+        for p in r["removed"]:
+            log("  - " + p)
+        return 0
+    windows = parse_windows(cfg.get("windows", ["18:00-22:00", "04:00-06:00"]))
+    now = datetime.now()
+    deadline = current_window_end(now, windows)
+    if not args.force and deadline is None:
+        log("Ngoài khung giờ cho phép -> bỏ qua (dùng --force để chạy tay).")
+        return 0
+    if not acquire_lock():
+        log("Đang có lượt batch khác chạy -> bỏ qua.")
+        return 0
+    started = datetime.now()
+    outdir = os.path.join(OUT_ROOT, f"{started:%Y-%m-%d_%H%M}_{args.slot}")
+    os.makedirs(outdir, exist_ok=True)
+    jobs_out: list = []
+    overview = None
+    use_plan = bool(pc.get("enabled")) and not args.no_plan and os.path.exists(plan_path)
+    window_id = f"{started:%Y-%m-%d}_{args.slot}"
+    nt = Notifier(cfg, args.slot, started)
+    try:
+        nt.start("Chế độ kế hoạch (file KE_HOACH_CHAY.xlsx). " if use_plan else "")
+        if use_plan:
+            jobs_out, overview = orchestrate_plan(cfg, args, outdir, deadline, nt, window_id, plan_path)
+        else:
+            jobs_out = orchestrate(cfg, args, outdir, deadline, nt)
+        pr = prune(cfg)  # dọn SAU khi các job đã xong, không đụng lượt đang chạy
+        write_summary(outdir, args.slot, started, jobs_out, pr, overview, cfg)
+        nt.finish(jobs_out, pr, outdir, overview)
+    finally:
+        nt.close()
+        release_lock()
+    log(f"Xong. Tóm tắt: {os.path.join(outdir, 'summary.md')}")
+    bad = [j for j in jobs_out if j["status"] in ("TIMEOUT", "ERROR", "LOGIN_FAILED")]
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

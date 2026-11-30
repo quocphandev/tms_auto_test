@@ -1,0 +1,349 @@
+{
+  "title": "회의 후속조치 (Việc sau cuộc họp) — HSERP-1128 / IWS-TMS-011",
+  "intro": "Lần chạy tự động trên môi trường Test (tài khoản hien, tuần 11.23~11.29) cho màn Việc sau cuộc họp. Các ca đọc/lọc/hiển thị chạy ổn; có 2 sai khác so với Sheet (kích thước trang cuộn vô hạn, tiêu đề popover) và 1 khác nhãn cần xác nhận; các ca ghi dữ liệu và phân quyền chưa chạy tự động.",
+  "summary_note": "Các ca SKIP là ca ghi dữ liệu hoặc cần vai trò/quyền riêng, phải làm tay.",
+  "findings": [
+    {
+      "case": "TC_FUP_013",
+      "tag": "fail",
+      "title": "Mỗi lần tải 10 cuộc họp, Sheet yêu cầu 20",
+      "expected": "Lần đầu tải 20 cuộc họp; cuộn tới cuối tải thêm 20; tải hết thì không gọi thêm; 'N건' đúng.",
+      "actual": [
+        "API ban đầu: /api/meeting-follow-ups?...&page=0&size=10; khi cuộn gọi page=1,2,3 cũng size=10.",
+        "Số dòng theo từng lần cuộn: 10 → 20 → 30 → 32 → 32 (tải đủ 32 = 총 32건).",
+        "Chức năng cuộn vô hạn hoạt động, chỉ khác kích thước trang so với Sheet (20)."
+      ]
+    },
+    {
+      "case": "TC_FUP_011",
+      "tag": "fail",
+      "title": "Tiêu đề popover có ngoặc: '참석자 (3)명'",
+      "expected": "Popover tiêu đề '참석자 {n}명' (vd '참석자 3명'), danh sách Tên(Tổ chức).",
+      "actual": [
+        "Popover hiện '참석자 (3)명' (có ngoặc quanh số), thấy rõ ở ảnh C011_01.",
+        "Danh sách 3 người dạng Tên(Tổ chức) hiển thị đúng; mở bằng hover.",
+        "Lỗi nhỏ về định dạng chữ; thanh cuộn khi nhiều người chưa kiểm được."
+      ]
+    },
+    {
+      "case": "TC_FUP_006",
+      "tag": "diff",
+      "title": "Nhãn loại cuộc họp khác Sheet",
+      "expected": "Dropdown 전체 / Thông thường (일반) / Ban lãnh đạo (임원); chọn loại nào chỉ hiện loại đó.",
+      "actual": [
+        "Dropdown thực tế: 전체 / 임원회의 / 회의; Sheet ghi 일반 / 임원.",
+        "Lọc đúng: 임원회의 → 3 dòng/3건; 회의 → 29건 (10 dòng đã tải), không lẫn loại.",
+        "Cần người viết đặc tả xác nhận nhãn."
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "TC_FUP_001",
+      "title": "Tổng thể màn hình",
+      "tag": "part",
+      "expected": "Breadcrumb, 5 thẻ, bộ lọc + 조회/초기화, bảng đủ cột kèm nút 등록 và tổng 'N건', đúng Figma.",
+      "actual": [
+        "Đủ 5 thẻ, đủ bộ lọc, ô tìm, không thiếu cột; có '총 32건'.",
+        "Ảnh C001_01: loại cuộc họp hiện dưới tên; cột 상태 trống, chưa thấy nút 등록 (+) hiển thị trên dòng nào."
+      ],
+      "note": "Chưa kiểm được nút 등록 (có thể chỉ hiện khi hover/quyền) và chưa đối chiếu Figma; cách tính thẻ chưa có đặc tả.",
+      "screens": [{"file": "C001_01_overview.png", "caption": "Tổng thể màn Việc sau cuộc họp"}]
+    },
+    {
+      "id": "TC_FUP_002",
+      "title": "Mở rộng / thu gọn việc sau họp",
+      "tag": "part",
+      "expected": "Dòng con (↳) hiện tên việc, hạn, phụ trách, trạng thái; số dòng con = 'N건'; task trễ hiện YY.MM.DD(D+n).",
+      "actual": [
+        "Cuộc họp 'meeting minutes': kỳ vọng 1 dòng con, tìm thấy 1.",
+        "Chưa gặp task trễ hạn nên chưa kiểm định dạng (D+n)."
+      ],
+      "note": "Chưa kiểm được định dạng hạn trễ do thiếu dữ liệu; chỉ kiểm 1 cuộc họp.",
+      "screens": [{"file": "C002_01_expanded.png", "caption": "Dòng con sau khi mở rộng"}]
+    },
+    {
+      "id": "TC_FUP_003",
+      "title": "Sắp xếp danh sách cuộc họp",
+      "tag": "part",
+      "expected": "Ngày họp mới nhất trước; cùng ngày thì giờ bắt đầu muộn hơn trước; cùng giờ thì tên tăng dần.",
+      "actual": [
+        "Ngày họp giảm dần, 0 đảo ngược (đầu danh sách: 2026.11.27, 11.27, 11.26...).",
+        "Giờ bắt đầu không hiển thị nên chưa kiểm ưu tiên 2."
+      ],
+      "note": "Chưa kiểm được ưu tiên 2 (giờ bắt đầu) và 3.",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_004",
+      "title": "Tra cứu theo tuần",
+      "tag": "part",
+      "expected": "Chỉ hiện họp trong tuần chọn (gồm hai đầu); thẻ và 'N건' cập nhật cùng lúc.",
+      "actual": [
+        "Chọn tuần 16–22/11: tổng từ 32 còn 4; ngày 11.18, 11.20, 11.22 đều trong tuần.",
+        "Thẻ cập nhật: 참여 회의 4, 후속조치 업무 4, 진행중 0, 지연 1, 완료 0."
+      ],
+      "note": "Chưa kiểm ngày biên (Thứ Hai/Chủ Nhật) và tuần rỗng.",
+      "screens": [
+        {"file": "C004_01_week_picker.png", "caption": "Bộ chọn tuần"},
+        {"file": "C004_02_week4.png", "caption": "Kết quả tuần 16–22/11"}
+      ]
+    },
+    {
+      "id": "TC_FUP_005",
+      "title": "Tìm theo tên cuộc họp",
+      "tag": "pass",
+      "expected": "Nhập một phần tên rồi tra cứu: chỉ hiện họp chứa từ khóa; từ lạ → trạng thái trống.",
+      "actual": [
+        "Từ khóa 'me': 2 dòng, đều chứa từ khóa.",
+        "Từ khóa không khớp: hiện trạng thái trống."
+      ],
+      "note": "",
+      "screens": [
+        {"file": "C005_01_keyword.png", "caption": "Tìm theo từ khóa"},
+        {"file": "C005_02_no_match.png", "caption": "Từ khóa không khớp"}
+      ]
+    },
+    {
+      "id": "TC_FUP_006",
+      "title": "Loại biên bản và dropdown 회의 유형",
+      "tag": "diff",
+      "expected": "Dropdown 전체 / 일반 / 임원; lọc đúng loại; thẻ và 'N건' cập nhật.",
+      "actual": [
+        "Dropdown: 전체 / 임원회의 / 회의 (khác nhãn Sheet).",
+        "Lọc đúng, không lẫn loại: 임원회의 3/3, 회의 total 29."
+      ],
+      "note": "Cần xác nhận nhãn với người viết đặc tả.",
+      "screens": [
+        {"file": "C006_01_type_dropdown.png", "caption": "Dropdown loại cuộc họp"},
+        {"file": "C006_filter_임원회의.png", "caption": "Lọc 임원회의"}
+      ]
+    },
+    {
+      "id": "TC_FUP_007",
+      "title": "Dropdown 작성자 (Người soạn)",
+      "tag": "part",
+      "expected": "Có ô tìm và danh sách Tên(Tổ chức); chọn một người rồi tra cứu chỉ hiện họp của người đó.",
+      "actual": [
+        "Có ô tìm trong dropdown.",
+        "Chọn '석현(한성ERP프로젝트)': 2 dòng/2건, không có người soạn khác."
+      ],
+      "note": "Chưa kiểm tìm theo tên/tổ chức trong ô tìm.",
+      "screens": [
+        {"file": "C007_01_writer_dropdown.png", "caption": "Dropdown người soạn"},
+        {"file": "C007_02_filtered.png", "caption": "Sau khi lọc theo người soạn"}
+      ]
+    },
+    {
+      "id": "TC_FUP_008",
+      "title": "Dropdown 업무 상태 (Trạng thái công việc)",
+      "tag": "part",
+      "expected": "Đủ 7 trạng thái TMS; chọn 진행중 rồi tra cứu chỉ hiện họp có việc ở trạng thái đó.",
+      "actual": [
+        "Có đủ 7 giá trị: 전체, 해야 할 일, 진행중, 완료, 보류, 반려, 제외."
+      ],
+      "note": "Chưa kiểm hành vi lọc và việc dòng con hiện tất cả hay chỉ task khớp (đặc tả đang chờ xác nhận).",
+      "screens": [{"file": "C008_01_status_dropdown.png", "caption": "Dropdown trạng thái công việc"}]
+    },
+    {
+      "id": "TC_FUP_009",
+      "title": "Nhiều điều kiện và 초기화 (Làm mới)",
+      "tag": "part",
+      "expected": "Bước 1: lọc đồng thời nhiều điều kiện; bước 2: 초기화 xóa điều kiện về mặc định và tra cứu lại.",
+      "actual": [
+        "Sau 초기화: ô tìm rỗng, tổng trở về 32 (bằng trước đó)."
+      ],
+      "note": "Chỉ kiểm điều kiện tên họp; chưa kiểm kết hợp loại/người soạn/trạng thái (bước 1).",
+      "screens": [{"file": "C009_01_after_reset.png", "caption": "Sau khi bấm 초기화"}]
+    },
+    {
+      "id": "TC_FUP_010",
+      "title": "Hiển thị cột 참석자 (Người tham dự) rút gọn",
+      "tag": "part",
+      "expected": "0: '-'; 1: tên; 2: 'A, B'; 3: 'A, B 외 1명'; thứ tự theo đăng ký; chỉ chữ, 1 dòng kèm '…'.",
+      "actual": [
+        "10 dòng kiểm mẫu chữ, không dòng sai định dạng.",
+        "Mẫu: 'hien', '-', '석현, Nhat (광일)', 'VN규민, VN기현 외 3명'; không avatar."
+      ],
+      "note": "Chưa đối chiếu số N và thứ tự với dữ liệu biên bản gốc.",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_011",
+      "title": "Popover xem toàn bộ người tham dự",
+      "tag": "fail",
+      "expected": "Popover tiêu đề '참석자 {n}명' với danh sách Tên(Tổ chức); nhiều người có thanh cuộn.",
+      "actual": [
+        "Hover mở popover, tiêu đề '참석자 (3)명' (có ngoặc), khác '참석자 3명'.",
+        "Danh sách 3 người Tên(Tổ chức) đúng."
+      ],
+      "note": "Chưa kiểm thanh cuộn khi >5 người (thiếu dữ liệu).",
+      "screens": [{"file": "C011_01_popover.png", "caption": "Popover người tham dự"}]
+    },
+    {
+      "id": "TC_FUP_012",
+      "title": "작성자 (Người soạn) rút gọn 10 ký tự",
+      "tag": "part",
+      "expected": "≤10 ký tự: hiện đủ; >10: 10 ký tự + '...', hover hiện tooltip đầy đủ.",
+      "actual": [
+        "10 giá trị bị cắt, không giá trị nào dài quá mức (vd 'hien(한성ERP…')."
+      ],
+      "note": "Chưa kiểm tooltip khi hover và trường hợp ≤10 ký tự.",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_013",
+      "title": "Cuộn vô hạn 20 cuộc họp mỗi lần",
+      "tag": "fail",
+      "expected": "Lần đầu 20 họp; cuộn tải thêm 20; giữ trạng thái mở rộng/vị trí cuộn; tải hết không gọi thêm; 'N건' đúng.",
+      "actual": [
+        "API dùng size=10 (page 0,1,2,3), Sheet yêu cầu 20.",
+        "Dòng theo lần cuộn: 10, 20, 30, 32, 32; tải đủ 32 = 총 32건."
+      ],
+      "note": "Chưa kiểm giữ trạng thái mở rộng/vị trí cuộn và không gọi API thừa.",
+      "screens": [{"file": "C013_01_scrolled.png", "caption": "Sau khi cuộn tải thêm"}]
+    },
+    {
+      "id": "TC_FUP_014",
+      "title": "Click dòng họp mở chi tiết biên bản IWS",
+      "tag": "part",
+      "expected": "Mở chi tiết biên bản IWS; màn này không sửa biên bản trực tiếp; Back về đúng màn.",
+      "actual": [
+        "Click dòng: URL đổi; Back quay lại /follow-up."
+      ],
+      "note": "Chưa kiểm quyền IWS và việc không sửa trực tiếp.",
+      "screens": [{"file": "C014_01_after_click.png", "caption": "Màn sau khi click dòng họp"}]
+    },
+    {
+      "id": "TC_FUP_015",
+      "title": "Icon biên bản mở xem trước",
+      "tag": "pass",
+      "expected": "Mở side modal xem trước biên bản, không chuyển trang.",
+      "actual": [
+        "URL không đổi; modal '회의록 미리보기' (Xem trước biên bản) hiện tên họp, ngày, người soạn, người tham dự, nội dung và nút 닫기."
+      ],
+      "note": "",
+      "screens": [{"file": "C015_01_preview.png", "caption": "Modal xem trước biên bản"}]
+    },
+    {
+      "id": "TC_FUP_016",
+      "title": "Click dòng việc sau họp mở chi tiết công việc",
+      "tag": "part",
+      "expected": "Mở chi tiết TMS đúng task (kể cả task con); quyền sửa/xem theo TMS; đóng quay lại màn.",
+      "actual": [
+        "Click task 'MY TASK - MEETING MINUTES': URL /follow-up?task=2253, hiện '업무 상세' (Chi tiết công việc) loại 내 업무."
+      ],
+      "note": "Chỉ kiểm 1 dòng con; chưa kiểm 협업 업무, task con, quyền sửa/xem, đóng quay lại.",
+      "screens": [{"file": "C016_01_task_detail.png", "caption": "Chi tiết công việc"}]
+    },
+    {
+      "id": "TC_FUP_017",
+      "title": "Đăng ký việc sau họp",
+      "tag": "man",
+      "expected": "Mở side modal đăng ký, mặc định Công việc của tôi; lưu xong dòng con mới và số liệu cập nhật.",
+      "actual": ["Không chạy tự động (SKIP): tạo việc TMS thật."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_018",
+      "title": "Hủy đăng ký việc sau họp",
+      "tag": "man",
+      "expected": "Không tạo công việc, số việc sau họp không đổi.",
+      "actual": ["Không chạy tự động (SKIP): phụ thuộc TC_FUP_017."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_019",
+      "title": "Đổi trạng thái ngay trên danh sách",
+      "tag": "man",
+      "expected": "Có quyền sửa: dropdown theo luồng TMS, đổi được; chỉ xem: badge không có dropdown.",
+      "actual": ["Không chạy tự động (SKIP): ghi dữ liệu và cần 2 vai trò."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_020",
+      "title": "Quyền xem cuộc họp và việc sau họp",
+      "tag": "man",
+      "expected": "Họp X không hiện; họp Y hiện nhưng không có dòng con Z; thẻ không tính X và Z.",
+      "actual": ["Không chạy tự động (SKIP): cần dựng quyền thủ công; chờ xác nhận 'N건' có tính Z."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_021",
+      "title": "Phạm vi xem: người dùng thường",
+      "tag": "man",
+      "expected": "Chỉ hiện biên bản và task có quyền xem; (1), (2) theo Sheet; (3) chưa có kỳ vọng.",
+      "actual": ["Không chạy tự động (SKIP): bước 3 trong Sheet còn '???'."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_022",
+      "title": "Phạm vi xem: Admin",
+      "tag": "man",
+      "expected": "Chỉ hiện biên bản/task thuộc phạm vi quản lý của Admin; sửa được task trong phạm vi.",
+      "actual": ["Không chạy tự động (SKIP): chờ trang Phân quyền (Q&A #29)."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_023",
+      "title": "Phạm vi xem: System Admin",
+      "tag": "man",
+      "expected": "Hiển thị toàn bộ danh sách; sửa toàn bộ task.",
+      "actual": ["Không chạy tự động (SKIP): chờ trang Phân quyền (Q&A #29), cần tài khoản riêng."],
+      "note": "",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_024",
+      "title": "Không có chức năng sửa/xóa trực tiếp",
+      "tag": "part",
+      "expected": "Bước 1: không có sửa/xóa; bước 3: sau khi xóa ở TMS/IWS, mục đã xóa không còn hiện, số liệu cập nhật.",
+      "actual": [
+        "Bước 1: không tìm thấy nút sửa/xóa nào trên màn."
+      ],
+      "note": "Chưa kiểm bước 2-3 (ghi dữ liệu, chạy tay).",
+      "screens": []
+    },
+    {
+      "id": "TC_FUP_025",
+      "title": "Số liệu thẻ tóm tắt",
+      "tag": "diff",
+      "expected": "참여 회의 = số họp trong danh sách ('N건'); 후속조치 업무 = tổng dòng con; 진행중/지연/완료 = số dòng con theo trạng thái.",
+      "actual": [
+        "참여 회의 32 = 총 32건; 진행중 0 + 지연 0 + 완료 1 ≤ 후속조치 업무 6.",
+        "Tổng 'N건' trong bảng chỉ 4 do chưa tải hết dòng, nên chưa đối chiếu được 후속조치 업무 = 6."
+      ],
+      "note": "Đặc tả chưa định nghĩa cách tính thẻ (Sheet ghi cần xác nhận); chưa kiểm tổng dòng con khi tải đủ.",
+      "screens": []
+    }
+  ],
+  "data_notes": [],
+  "limits": [
+    "Chưa đối chiếu Figma.",
+    "Chỉ chạy bằng tài khoản hien, tuần 11.23~11.29 (và tuần 16–22/11 cho ca 004); chưa kiểm vai trò Admin/System Admin.",
+    "Các ca ghi dữ liệu và phân quyền (TC_FUP_017–023) chưa chạy tự động.",
+    "Chưa kiểm tooltip hover, giữ trạng thái mở rộng/vị trí cuộn, popover có thanh cuộn (thiếu dữ liệu >5 người)."
+  ],
+  "glossary": [
+    {"ko": "회의 후속조치", "vi": "Việc sau cuộc họp"},
+    {"ko": "참여 회의", "vi": "Cuộc họp tham gia"},
+    {"ko": "후속조치 업무", "vi": "Công việc sau họp"},
+    {"ko": "진행중", "vi": "Đang làm"},
+    {"ko": "지연", "vi": "Trễ hạn"},
+    {"ko": "완료", "vi": "Hoàn thành"},
+    {"ko": "회의 유형", "vi": "Loại cuộc họp"},
+    {"ko": "작성자", "vi": "Người soạn"},
+    {"ko": "참석자", "vi": "Người tham dự"},
+    {"ko": "업무 상태", "vi": "Trạng thái công việc"},
+    {"ko": "조회", "vi": "Tra cứu"},
+    {"ko": "초기화", "vi": "Làm mới"},
+    {"ko": "회의록 미리보기", "vi": "Xem trước biên bản họp"},
+    {"ko": "업무 상세", "vi": "Chi tiết công việc"}
+  ]
+}

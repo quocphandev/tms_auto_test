@@ -1,0 +1,13 @@
+# KẾ HOẠCH CHẠY BATCH — mỗi dòng là TÊN TAB trong Google Sheet testcase, theo thứ tự chạy.
+# Dòng bắt đầu bằng # là chú thích. Muốn tắt một màn: thêm # vào đầu dòng.
+# Batch tự làm: màn XONG -> bỏ qua · chưa chạy -> chạy · chạy dở -> chạy tiếp các ca còn thiếu.
+# Muốn chạy lại một màn đã xong: gõ ! đầu dòng, vd  ! HSERP- 1128 (011)  (chạy lại một lần).
+# Tùy chọn sau dấu |:   HSERP- 1137 (020) | ca=001,006 | lặp      (ca=chỉ vài ca; lặp=chạy lại mỗi khung giờ)
+# Cuối mỗi dòng batch tự ghi trạng thái dạng  # [batch] XONG 25/25 · ...  (đừng sửa phần này).
+# Cần có script screens/HSERP-NNNN/test_hserpNNNN.py cho màn đó, nếu chưa có sẽ báo THIẾU SCRIPT.
+
+! HSERP- 1128 (011)
+# HSERP- 1120 (003)
+# HSERP- 1132 (015)
+# HSERP- 1133 (016)
+# HSERP- 1137 (020)

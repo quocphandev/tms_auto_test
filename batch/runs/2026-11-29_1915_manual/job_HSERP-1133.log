@@ -1,0 +1,67 @@
+HSERP-1133 — bằng chứng lưu ở C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1133\evidence\auto_20261129_2118
+>>> Tự đăng nhập bằng tài khoản HIEN trong .env (không in mật khẩu).
+
+>>> Hãy ĐĂNG NHẬP trong cửa sổ trình duyệt vừa mở (chờ tối đa 300s).
+>>> Script không nhập mật khẩu. Đăng nhập xong nó tự chạy tiếp.
+
+Đăng nhập: {'userId': 666, 'name': 'hien', 'role': 'USER'}
+
+    [ss] C001_01_list.png
+  ✓ TC_MTG_001 [PASS] UI danh sách: tiêu đề, bộ lọc, ô tìm, nút soạn, 총 N건, bộ chọn tuần {'missing_text': [], 'search_box': True, 'total_visible': True, 'week_selector_found': True, 'note': 'Sheet Round 1 = FAIL do thiếu tìm theo tuần; dò tuần chỉ bằng regex nên nếu FAIL chỉ vì week_selector_found=False hãy xem ảnh C001_01 trước khi kết luận'}
+  ■ TC_MTG_002 [BLOCKED] Tiêu đề cột {'reason': 'không đọc được thead/columnheader'}
+  ■ TC_MTG_003 [BLOCKED] Tooltip người tham dự {'reason': "không có dòng 'X 외 N명'"}
+    [ss] C010_01_no_match.png
+  ✓ TC_MTG_010 [PASS] Tìm tên không khớp -> 0; xoá -> trở lại {'before': 29, 'no_match': 0, 'after_clear': 29, 'note': "Tìm theo người soạn/tham dự/tham chiếu: Figma chỉ ghi '회의명 검색' → chờ PM, ca này chỉ kiểm tên họp"}
+    [ss] C013_01_status_dropdown.png
+  ■ TC_MTG_013 [BLOCKED] Bộ lọc 작성 상태 {'reason': 'không mở được dropdown / không thấy option', 'options': []}
+  ■ TC_MTG_014 [BLOCKED] Click dòng -> chi tiết / + 회의록 작성 -> form mới {'reason': 'không có dòng dữ liệu'}
+    [ss] C014_02_new_form.png
+  ✓ TC_MTG_014 [PASS] Bước 2: '+ 회의록 작성' -> form soạn mới {'url': 'https://d36zje9iki0bfb.cloudfront.net/meeting-notes/new'}
+    [ss] C015_01_new_form.png
+  ✓ TC_MTG_015 [PASS] Form soạn: nút đầu trang + 5 khu vực {'missing_buttons': [], 'missing_areas': [], 'note': 'Khu vực 댓글/활동이력 và thứ tự 01-05 xem ảnh C015_01'}
+    [ss] C016_01_save_empty.png
+  ✓ TC_MTG_016 [PASS] 회의명 bắt buộc: dấu (*), placeholder, lưu trống bị chặn {'placeholder': '회의명을 입력하세요', 'has_star': True, 'save_blocked': True, 'note': 'Nếu FAIL vì save_blocked=False, kiểm DB/danh sách xem có sinh biên bản trống không rồi dọn'}
+  ✓ TC_MTG_017 [PASS] 회의명 tối đa 100 ký tự {'len_100': 100, 'len_101': 100}
+  ✗ TC_MTG_019 [FAIL] Ngày họp mặc định = hôm nay {'value': '2026-11-29', 'expected': '2026.11.29'}
+  ■ TC_MTG_018 [BLOCKED] Ngày họp (*) + 작성자 tự điền, không sửa {'author_value': None, 'readonly': None, 'expected_name': 'hien', 'note': 'Bước chọn Datepicker, xoá ngày rồi lưu, placeholder 장소 chạy tay'}
+  ✓ TC_MTG_020 [PASS] 장소 tối đa 100 ký tự {'len_100': 100, 'len_101': 100, 'note': "Bước 'để trống vẫn lưu được' cần form đầy đủ — chạy tay (TC_MTG_038)"}
+  · TC_MTG_039 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_MTG_004 [SKIP] Chỉ hiện biên bản mình có vai trò + chặn URL trực tiếp {'note': 'PENDING — ma trận quyền chưa xong'}
+  · TC_MTG_005 [SKIP] Biên bản liên quan họp BLĐ: người đăng ký {'note': 'PENDING — cần tài khoản riêng'}
+  · TC_MTG_006 [SKIP] Biên bản liên quan họp BLĐ: người tham dự {'note': 'PENDING — cần tài khoản riêng'}
+  · TC_MTG_007 [SKIP] Biên bản liên quan họp BLĐ: người tham chiếu {'note': 'PENDING — cần tài khoản riêng'}
+  · TC_MTG_008 [SKIP] Biên bản liên quan họp BLĐ: người ngoài cuộc họp {'note': 'PENDING — cần tài khoản riêng'}
+  · TC_MTG_009 [SKIP] Sắp xếp mặc định mới nhất {'note': 'sắp theo ngày giờ soạn (không hiển thị) — cần dữ liệu soạn mới để so'}
+  · TC_MTG_011 [SKIP] Bộ lọc nhanh theo vai trò {'note': 'UI chưa thấy trên Figma — chờ PM confirm'}
+  · TC_MTG_012 [SKIP] Bộ lọc nhanh theo nhiệm vụ {'note': 'UI chưa thấy trên Figma — chờ PM confirm'}
+  · TC_MTG_021 [SKIP] Chọn người tham dự/tham chiếu {'note': 'org-picker chưa dò selector; kiểu tìm (LIKE) chưa có spec'}
+  · TC_MTG_022 [SKIP] Không trùng người ở 2 vai trò {'note': 'cách chặn chưa có spec; cần chọn người'}
+  · TC_MTG_023 [SKIP] Popup Liên kết báo cáo {'note': 'chạy tay — cần báo cáo đã xác nhận'}
+  · TC_MTG_024 [SKIP] Nội dung biên bản 4 mục + thanh công cụ {'note': 'rich-text editor — chạy tay'}
+  · TC_MTG_025 [SKIP] UI popup Thêm nhiệm vụ {'note': 'chạy tay'}
+  · TC_MTG_026 [SKIP] Thêm nhiệm vụ: bắt buộc/tùy chọn {'note': 'cần người phụ trách'}
+  · TC_MTG_027 [SKIP] Nội dung thực hiện 200 ký tự {'note': 'cần mở popup nhiệm vụ'}
+  · TC_MTG_028 [SKIP] Người phụ trách 1 người {'note': 'cần picker'}
+  · TC_MTG_029 [SKIP] Nội dung chi tiết 1000 ký tự {'note': 'cần popup nhiệm vụ'}
+  · TC_MTG_030 [SKIP] Sửa nhiệm vụ {'note': 'cần dữ liệu'}
+  · TC_MTG_031 [SKIP] Xóa nhiệm vụ {'note': 'xóa dữ liệu — chạy tay'}
+  · TC_MTG_032 [SKIP] Tạo/liên kết công việc TMS {'note': 'tạo việc TMS thật'}
+  · TC_MTG_033 [SKIP] Tệp đính kèm 500MB {'note': 'cần tệp lớn — chạy tay'}
+  · TC_MTG_034 [SKIP] Bình luận + mention {'note': 'chạy tay'}
+  · TC_MTG_035 [SKIP] Bình luận 1000 ký tự {'note': 'cần biên bản đã lưu'}
+  · TC_MTG_036 [SKIP] Mention theo quyền {'note': 'cần 2 tài khoản'}
+  · TC_MTG_037 [SKIP] Lịch sử hoạt động {'note': 'đối chiếu mẫu câu Figma — chạy tay'}
+  · TC_MTG_038 [SKIP] Lưu biên bản đầy đủ -> 작성완료 {'note': 'cần chọn người + biên bản 4 mục'}
+  · TC_MTG_040 [SKIP] Xem trước + Về danh sách {'note': "chờ confirm popup 'chưa lưu'"}
+  · TC_MTG_041 [SKIP] Chi tiết biên bản đã lưu {'note': 'cần biên bản có nhiệm vụ/báo cáo'}
+  · TC_MTG_042 [SKIP] Quyền sửa biên bản {'note': 'PENDING + cần 4 vai trò; sheet hỏi có cho sửa không'}
+  · TC_MTG_043 [SKIP] Quyền xóa biên bản {'note': 'PENDING + cần 2 vai trò; sheet hỏi có cho xóa không'}
+
+================ TỔNG KẾT HSERP-1133 ================
+  PASS     7
+  FAIL     1
+  BLOCKED  5
+  SKIP     31
+
+  Kết quả: C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1133\evidence\auto_20261129_2118\results.json
+  Trace:   npx playwright show-trace "C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1133\evidence\auto_20261129_2118\trace.zip"

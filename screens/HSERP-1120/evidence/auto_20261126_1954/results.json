@@ -1,0 +1,164 @@
+{
+  "ticket": "HSERP-1120",
+  "run_at": "2026-11-26T19:56:46.113005+09:00",
+  "ctx": {
+    "week": [
+      "2026-11-23",
+      "2026-11-29"
+    ],
+    "org_id": "128",
+    "me": {
+      "userId": null,
+      "name": null,
+      "role": null
+    }
+  },
+  "created_task_ids": [],
+  "results": [
+    {
+      "tc": "1120-01",
+      "name": "담당 업무 조회 — số dòng theo taskType khớp thẻ tổng hợp",
+      "status": "FAIL",
+      "rows": 106,
+      "my": 90,
+      "collab": 16,
+      "summary": {
+        "total": null,
+        "myTask": null,
+        "collabTask": null
+      },
+      "taskTypes": {
+        "MY_TASK": 90,
+        "COLLAB_TASK": 16
+      }
+    },
+    {
+      "tc": "1120-03",
+      "name": "복합 조회 조건 — 상태+팀/부서+kỳ; bỏ từng điều kiện thì số dòng không giảm",
+      "status": "PASS",
+      "rows_all3": 3,
+      "rows_no_org": 7,
+      "rows_no_status": 65,
+      "wrong_status_ids": [],
+      "org_id": "128",
+      "note": "Màn hình không có bộ lọc 담당자 (X5) — dùng 팀/부서 thay"
+    },
+    {
+      "tc": "1120-04",
+      "name": "하위 업무 지연 집계",
+      "status": "BLOCKED",
+      "http": 200,
+      "summary_keys": [
+        "success",
+        "statusCode",
+        "code",
+        "message",
+        "data",
+        "timeZone",
+        "utcOffset",
+        "traceId"
+      ]
+    },
+    {
+      "tc": "1120-06",
+      "name": "기본 정렬 = ngày tạo giảm dần",
+      "status": "FAIL",
+      "inversions": 10,
+      "rows": 106,
+      "first_ids": [
+        22,
+        31,
+        1635,
+        392,
+        388
+      ]
+    },
+    {
+      "tc": "1120-06",
+      "name": "기한 경과 우선 = chưa xong & hạn<hôm nay (KST) lên đầu, hạn cũ nhất trước",
+      "status": "FAIL",
+      "identical_to_default": true
+    },
+    {
+      "tc": "1120-06",
+      "name": "기한 임박순 = chưa xong & hạn≥hôm nay lên đầu, gần nhất trước",
+      "status": "PASS",
+      "today_kst": "2026-11-26",
+      "note": "Tiêu chí: comment Jira 정세아 2026-10-27 (23.1–23.2)"
+    },
+    {
+      "tc": "1120-07",
+      "name": "참여 부서 — không trùng phòng ban (kiểm toàn danh sách, chỉ đọc)",
+      "status": "PASS",
+      "checked": 106,
+      "duplicated_ids": [],
+      "note": "Phần đổi/bỏ người phụ trách của ca này vẫn chạy tay"
+    },
+    {
+      "tc": "1120-05",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "1120-13",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "1120-10",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "1120-02",
+      "name": "업무 등록·수정 — đổi tiêu đề + hạn rồi đóng không lưu nội dung",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-08",
+      "name": "담당자 지정·교체·해제 즉시 저장",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-09",
+      "name": "날짜·상태·공개 범위·빈도·유형 즉시 저장",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-11",
+      "name": "미저장 본문과 다른 필드 저장 분리",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-12",
+      "name": "본문 전용 저장",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-14",
+      "name": "저장 실패·재시도와 연속 변경 (chặn PATCH /tasks/{id}/status)",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-15",
+      "name": "첨부 추가·삭제 즉시 반영",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    },
+    {
+      "tc": "1120-16",
+      "name": "첨부 업로드 중 닫기와 실패 복구",
+      "status": "SKIP",
+      "note": "chưa tự động hoá — chạy tay"
+    }
+  ]
+}

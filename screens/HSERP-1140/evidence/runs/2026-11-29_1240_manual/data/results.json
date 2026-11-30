@@ -1,0 +1,72 @@
+{
+ "ticket": "HSERP-1140",
+ "me": "hien",
+ "results": [
+  {
+   "tc": "TC_WST_001",
+   "name": "Quyền truy cập mục Cài đặt công việc 업무 기준 메뉴 접근 권한",
+   "status": "BLOCKED",
+   "note": "기준 확인: user bị chặn URL, sysadmin xem được; Admin (관리자) cũng thấy menu và mở được 2 màn — Sheet chưa chốt Admin có được xem không"
+  },
+  {
+   "tc": "TC_WST_002",
+   "name": "UI - Phạm vi công khai mặc định UI - 공개 범위 기본값",
+   "status": "PASS",
+   "note": "2 khu vực + mô tả + dòng hướng dẫn + Hủy/Lưu đúng; nhãn 3 lựa chọn khác text kỳ vọng (xem diff)"
+  },
+  {
+   "tc": "TC_WST_003",
+   "name": "Giá trị mặc định ban đầu 최초 기본값",
+   "status": "PASS",
+   "note": "Cả 2 loại chọn 전체 공개; 취소/저장 disabled, dòng '변경사항이 없습니다.'"
+  },
+  {
+   "tc": "TC_WST_004",
+   "name": "Lưu / Hủy 저장 / 취소",
+   "status": "SKIP",
+   "note": "cần đổi + lưu cấu hình chung (ảnh hưởng toàn hệ thống) — chưa được phép"
+  },
+  {
+   "tc": "TC_WST_005",
+   "name": "Áp dụng cho công việc tạo mới 신규 업무에 기본값 적용",
+   "status": "SKIP",
+   "note": "cần đổi + lưu cấu hình chung rồi tạo task — chưa được phép"
+  },
+  {
+   "tc": "TC_WST_006",
+   "name": "Không đổi công việc đã tạo 기존 업무 미변경",
+   "status": "SKIP",
+   "note": "cần đổi + lưu cấu hình chung — chưa được phép"
+  },
+  {
+   "tc": "TC_WST_007",
+   "name": "Giá trị riêng ở từng task được ưu tiên 개별 업무 공개 범위 우선",
+   "status": "SKIP",
+   "note": "cần tạo task [QA-AI] và đổi cấu hình — chưa được phép"
+  },
+  {
+   "tc": "TC_WST_008",
+   "name": "UI - Quản lý loại công việc UI - 업무 유형 관리",
+   "status": "PASS",
+   "note": "2 loại 내 업무 / 협업 업무, đều 사용중, có mô tả và thông báo; chưa đối chiếu Figma"
+  },
+  {
+   "tc": "TC_WST_009",
+   "name": "Các nút Thêm / Sửa / Xóa / đổi trạng thái bị khóa 추가 / 수정 / 삭제 / 사용상태 비활성",
+   "status": "PASS",
+   "note": "5 nút 추가/수정/삭제 đều disabled (thuộc tính DOM); không có toggle; không click để tránh thay đổi dữ liệu"
+  },
+  {
+   "tc": "TC_WST_010",
+   "name": "Loại công việc ở form đăng ký 등록 폼 업무 유형 일치",
+   "status": "PASS",
+   "note": "Dropdown loại ở form 업무 등록 chỉ có 내 업무 / 협업 업무 (quan sát bằng ảnh)"
+  },
+  {
+   "tc": "TC_WST_011",
+   "name": "Ghi log thay đổi cài đặt chung 공용 설정 변경 로그",
+   "status": "SKIP",
+   "note": "cần đổi cấu hình chung rồi tra log — chưa được phép"
+  }
+ ]
+}

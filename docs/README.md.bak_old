@@ -1,0 +1,131 @@
+# TMS/IWS QA — Ghi chú cách chạy, quy trình, input/output, batch
+
+Cập nhật: 2026-11-29. Tóm tắt từ `CLAUDE.md`, `docs/HUONG_DAN_TMS.md`, `docs/QUY_TRINH_BATCH.md`, `batch/README.md`, `batch/config.json`, `batch/KE_HOACH_CHAY.txt`, `.claude/commands/tms-qa-test.md`. Chi tiết đầy đủ xem các file đó.
+
+## 1. Toàn bộ luồng
+
+```
+Google Sheet testcase (mỗi ticket 1 tab)
+   │  đọc Sheet → evidence/testcases.json (kỳ vọng từng ca)
+   ▼
+Script Playwright  screens/HSERP-NNNN/test_hserpNNNN.py
+   │  tự đăng nhập bằng .env, mặc định chỉ đọc
+   ▼
+evidence/runs/<ngày_giờ>_auto/{screenshots,video,data,trace,report}
+   ▼
+Báo cáo HTML (`claude -p` chạy ngầm viết) + Slack DM
+   ▼
+Người dùng duyệt → trả lời `y` → Drive + Sheet / nháp Jira
+```
+
+Hai cách chạy dùng chung một script: **thủ công** và **batch** (tự động theo lịch).
+
+## 2. Chạy thủ công
+
+### Cách A: `/tms-qa-test HSERP-1128`
+Dùng cho ticket mới hoặc ca khó (date picker, editor).
+1. Đọc Sheet, Jira (kể cả comment của PM), Figma; lưu `testcases.json`.
+2. Có script thì chạy ca tự động trước; ca `SKIP` làm tiếp trên giao diện.
+3. Hỏi một lần có được tạo dữ liệu không (chỉ tiền tố `[QA-AI]`).
+4. Xác minh bằng API sau mỗi thay đổi, chụp ảnh từng bước.
+5. Soạn báo cáo nháp rồi dừng chờ duyệt.
+
+Tham số tùy chọn (thứ tự bất kỳ): link Sheet, tên tab, link Figma, tài khoản.
+
+### Cách B: chạy trực tiếp script
+```powershell
+cd screens/HSERP-1128
+python -X utf8 test_hserp1128.py                  # tất cả ca tự động, tài khoản hien
+python -X utf8 test_hserp1128.py --cases 004,007  # chỉ vài ca
+python -X utf8 test_hserp1128.py --account TRANG  # đổi tài khoản
+python -X utf8 test_hserp1128.py --manual-login   # tự đăng nhập tay
+python -X utf8 test_hserp1128.py --headless       # không hiện trình duyệt
+python -X utf8 test_hserp1128.py --list-cases     # chỉ in danh sách ca
+```
+`--allow-create` chỉ dùng khi được phép ghi dữ liệu; đừng dùng ở lần chạy đầu.
+
+### Input / output của một lần chạy thủ công
+| | Nội dung |
+|---|---|
+| Input | `.env` (`HIEN_TEST_ID/PW`…), tab Sheet (qua `testcases.json`), Jira/Figma (khi dùng `/tms-qa-test`), cờ dòng lệnh |
+| Output | `screenshots/*.png`, `video/full_run.webm`, `data/results.json`, `data/progress.json`, `trace/trace.zip`, báo cáo nháp trong `report/` |
+| Mã thoát | `1` nếu có `FAIL` hoặc `BLOCKED`, ngược lại `0` |
+
+Trạng thái: `PASS` đạt · `FAIL` màn hình khác mong đợi · `BLOCKED` (차단, bị chặn: lỗi selector/thiếu dữ liệu, không phải lỗi sản phẩm) · `SKIP` chưa tự động.
+Xem trace: `python -m playwright show-trace trace.zip`.
+
+## 3. Quy trình sau khi chạy
+1. Ca `FAIL`: xem ảnh/video, chạy lại đúng ca (`--cases`) để chắc chắn.
+2. Phân loại: lỗi sản phẩm → `실패` (lỗi) + nháp comment Jira · lỗi script → `BLOCKED` · chưa rõ tiêu chí → `기준 확인` (cần xác nhận tiêu chí), hỏi PM.
+3. Thứ tự nguồn tiêu chí: comment Jira đã chốt của PM > cột `판정 근거`/`Expected Result` trong Sheet > mô tả Jira > Figma.
+4. Duyệt báo cáo; chỉ sau đó mới publish, ghi `Round N` vào Sheet, soạn comment Jira (luôn nháp, chờ xác nhận). Không tự đổi trạng thái Jira.
+5. Dọn dữ liệu `[QA-AI]` bằng `/tms-cleanup`.
+
+## 4. Batch
+
+### Kích hoạt
+Task Scheduler chạy `batch/run_batch.py` lúc **18:00** (khung 18:00–22:00) và **04:00** (khung 04:00–06:00). Cần máy bật và Windows đang đăng nhập. Lịch phải cài lại sau khi di chuyển thư mục: `batch\install_tasks.ps1`.
+
+Chạy tay:
+```powershell
+python batch/run_batch.py --slot manual --force
+python batch/run_batch.py --slot manual --force --only "HSERP- 1128 (011)"
+python batch/run_batch.py --plan-status
+python batch/run_batch.py --reset "HSERP- 1128 (011)"
+```
+
+### Input
+- `batch/KE_HOACH_CHAY.txt`: mỗi dòng một tên tab, thứ tự dòng = thứ tự chạy. `#` đầu dòng = tắt · `!` = chạy lại một lần · `| ca=001,006` = chỉ vài ca · `| lặp` = chạy lại mỗi khung giờ.
+- `batch/config.json`: tài khoản, khung giờ, timeout 60 phút/job, Slack, báo cáo, sinh script, dọn dẹp 14 ngày.
+- `.env`: tài khoản test, token Slack, `QA_SHEET_URL`, `QA_DRIVE_FOLDER_URL`.
+
+Hiện trạng (2026-11-29): chỉ HSERP-1128 bật; 1120/1132/1133/1137 là bản nháp và đang tắt.
+
+### Batch làm gì với mỗi dòng kế hoạch
+| Trạng thái | Hành động |
+|---|---|
+| Chưa chạy | Chạy toàn bộ ca tự động |
+| `CHẠY DỞ` | Chạy tiếp ca còn thiếu (dựa `progress.json`) |
+| `XONG` | Bỏ qua |
+| `LỖI` | Thử lại lượt sau |
+| `THIẾU SCRIPT` | Nếu `gen.enabled`: đọc Sheet + nhờ Claude sinh script; không được thì báo Slack, chạy màn sau |
+
+Các bước:
+1. Chạy script với `--headless --account HIEN`. Tiến độ thật ở `batch/plan_state.json`.
+2. Mỗi ca `BLOCKED` → 1 câu hỏi Slack (`❓ [C-003] …`, tối đa 8 câu/ticket, không dừng chờ). Trả lời trong thread: `b` = bỏ qua ca · `d` = dừng ticket · nội dung khác = thông tin bổ sung, ca chạy lại lượt sau.
+3. Màn `XONG` → `claude -p` (công cụ Read/Glob/Grep/Write, tối đa 15 lượt) viết `analysis.json`; `build_report.py` dựng `report.html`. Slack nhận link báo cáo (`127.0.0.1:8765`) và token thật.
+4. Hỏi `📤 đưa lên Drive + cập nhật Sheet? y/n`. `y` → upload bằng chứng lên Drive, ghi Sheet các cột Round 3, `Actual Result` (chỉ FAIL/BLOCKED), `Evidence`, `Executed date`; **không ghi đè ô đã có chữ**, không đụng Round 1/2 hay Note. Không trả lời → không làm gì.
+5. Cuối lượt: Slack tổng kết (so với lượt trước), ghi `batch/runs/LATEST.md` + `NHAT_KY.csv`, dọn video/trace cũ hơn 14 ngày (giữ lại bằng file `.keep`).
+
+### Sinh script cho tab chưa có (`gen`)
+1. `sheet_sync.py` đọc Sheet (OAuth, không tốn token) → `testcases.json`.
+2. `script_gen.py` gọi Claude chạy ngầm: viết từng ca, chạy thử riêng ca đó, ghi `gen/cases.json`; ca cần hỏi → `questions.json` → Slack.
+3. Xong lượt Slack hỏi "Dùng script?": `y` = chạy chính thức lượt sau · `n` = làm tay bằng `/tms-new-ticket` · góp ý khác = Claude sửa rồi hỏi lại.
+4. Mỗi lượt chỉ sinh 1 màn mới. Claude chỉ ghi trong `screens/<ticket>/`, không MCP, không đọc `.env`, mặc định chỉ đọc.
+
+### Output của batch
+| Ở đâu | Nội dung |
+|---|---|
+| `screens/<ticket>/evidence/runs/<lần>_auto/` | Như chạy thủ công, kèm `report/report.html` |
+| `batch/runs/LATEST.md`, `NHAT_KY.csv` | Tóm tắt lượt, nhật ký |
+| `batch/plan_state.json` | Tiến độ từng màn |
+| Slack DM | Bắt đầu, tiến độ mỗi giờ, từng màn, tổng kết, câu hỏi |
+| Drive/Sheet | Chỉ sau khi trả lời `y` |
+
+## 5. Quy tắc bất biến
+- Mặc định chỉ đọc; ghi dữ liệu chỉ với `--allow-create` và tiền tố `[QA-AI]`.
+- Slack chỉ DM cho chính người dùng, chỉ gồm tên ticket, mã ca, số liệu, đường dẫn tương đối; không gửi mật khẩu/token.
+- Ghi Jira hoặc gửi cho người khác: soạn nháp, chờ xác nhận.
+- Một kiểm tra fail 3 lần liên tiếp thì dừng và hỏi.
+- Không in/ghi mật khẩu, token ở bất kỳ đâu.
+
+## 6. Lưu ý
+- OneDrive có thể có 2 thư mục "Tài liệu" (NFC/NFD): công cụ Read có thể báo "không tồn tại" dù Bash đọc được. Kiểm tra file nằm đúng thư mục có `CLAUDE.md`.
+- Chưa kiểm chứng: script 1120/1132/1133/1137 chưa chạy lại sau khi tách repo; lịch Task Scheduler chưa xác nhận đã cài.
+
+## 7. Web theo dõi batch (thêm 2026-11-29)
+
+```powershell
+python batch/monitor_server.py --open      # mở http://localhost:8766 (cổng khác: --port N)
+```
+Chỉ chạy trên máy này (`127.0.0.1`), chỉ đọc, tự làm mới 3 giây. Hiện: batch có đang chạy (đọc `batch/.lock` + PID), lịch Task Scheduler, từng màn trong `KE_HOACH_CHAY.txt` (trạng thái, tiến độ ca, PASS/FAIL/BLOCKED/SKIP, link báo cáo), đuôi log mới nhất. File: `batch/monitor_server.py` + `batch/monitor_page.html`. Link báo cáo cần `batch/report_server.py` (cổng 8765) đang chạy.

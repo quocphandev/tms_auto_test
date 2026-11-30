@@ -1,0 +1,114 @@
+{
+  "_ghi_chu": "Bật/tắt job bằng enabled. Thêm ticket mới = thêm 1 khối trong jobs. results_glob chỉ tới results.json do script sinh ra (đường dẫn tính từ thư mục gốc dự án). Chỉ đọc: không truyền --allow-create trong args.",
+  "account": "HIEN",
+  "windows": [
+    "18:00-22:00",
+    "04:00-06:00"
+  ],
+  "job_timeout_min": 60,
+  "slack": {
+    "enabled": true,
+    "heartbeat_min": 60,
+    "ask_timeout_min": 30,
+    "token_footer": false
+  },
+  "plan": {
+    "enabled": true,
+    "file": "batch/KE_HOACH_CHAY.txt"
+  },
+  "tokens": {
+    "monthly_budget": null,
+    "scope": "all"
+  },
+  "retention": {
+    "keep_days": 14,
+    "dirs": [
+      "video",
+      "trace",
+      "_video"
+    ]
+  },
+  "jobs": [
+    {
+      "name": "HSERP-1128",
+      "script": "screens/HSERP-1128/test_hserp1128.py",
+      "args": [],
+      "results_glob": "screens/HSERP-1128/evidence/runs/*_auto/data/results.json",
+      "enabled": true
+    },
+    {
+      "name": "HSERP-1120",
+      "script": "screens/HSERP-1120/test_hserp1120.py",
+      "args": [],
+      "results_glob": "screens/HSERP-1120/evidence/auto_*/results.json",
+      "enabled": false,
+      "note": "bản nháp, ca 01 đang báo FAIL chưa kiểm tra"
+    },
+    {
+      "name": "HSERP-1132",
+      "script": "screens/HSERP-1132/test_hserp1132.py",
+      "args": [],
+      "results_glob": "screens/HSERP-1132/evidence/auto_*/results.json",
+      "enabled": false,
+      "note": "bản nháp, chưa chạy thật"
+    },
+    {
+      "name": "HSERP-1133",
+      "script": "screens/HSERP-1133/test_hserp1133.py",
+      "args": [],
+      "results_glob": "screens/HSERP-1133/evidence/auto_*/results.json",
+      "enabled": false,
+      "note": "bản nháp, chưa chạy thật"
+    },
+    {
+      "name": "HSERP-1137",
+      "script": "screens/HSERP-1137/test_hserp1137.py",
+      "args": [],
+      "results_glob": "screens/HSERP-1137/evidence/auto_*/results.json",
+      "enabled": false,
+      "note": "bản nháp, selector chưa đối chiếu DOM"
+    }
+  ],
+  "publish": {
+    "_ghi_chu": "Upload dùng chung logic với /tms-publish (batch/publish_sheet.py): Round trống kế tiếp, không upload lại khi kết quả giống Round trước."
+  },
+  "report_server": {
+    "enabled": true,
+    "port": 8765
+  },
+  "report": {
+    "enabled": true,
+    "when": "on_change",
+    "max_turns": 15,
+    "max_images": 6,
+    "timeout_min": 25,
+    "tester": "Hoàng Hiền (hien)",
+    "claude_bin": null,
+    "model": null
+  },
+  "gen": {
+    "_ghi_chu": "Bước ①②: tab trong KE_HOACH_CHAY.txt chưa có script -> đọc Sheet (OAuth) ra testcases.json, Claude chạy ngầm phân tích ca chưa rõ (Jira/Figma qua MCP chỉ-đọc nếu đã đăng nhập) rồi sinh script; KHÔNG hỏi từng ca (ca không giải quyết được -> SKIP); script tự dùng nếu chạy thử đạt (auto_approve). Bật hỏi lại: ask_questions=true, auto_approve=false. Tắt: enabled=false.",
+    "enabled": true,
+    "sheet_sync": true,
+    "max_screens_per_run": 1,
+    "max_questions": 8,
+    "max_turns": 80,
+    "timeout_min": 60,
+    "poll_s": 30,
+    "claude_bin": null,
+    "model": null,
+    "ask_questions": false,
+    "auto_approve": true,
+    "mcp": {
+      "enabled": true
+    }
+  },
+  "repair": {
+    "max_passes": 1,
+    "_ghi_chu": "Ca BLOCKED sau lượt chạy chính thức: Claude sửa tối đa N lượt rồi chạy lại đúng các ca đó; còn BLOCKED -> SKIP. 0 = tắt."
+  },
+  "conflicts": {
+    "ask_blocked": false,
+    "_ghi_chu": "true = hỏi từng ca BLOCKED qua Slack như cũ (t/b/d)."
+  }
+}

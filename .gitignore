@@ -1,0 +1,14 @@
+.env
+env
+__pycache__/
+*.pyc
+screens/*/evidence/auto_*/trace.zip
+
+# bằng chứng nặng (video/trace) — ảnh, data, report vẫn theo dõi
+screens/*/evidence/**/video/
+screens/*/evidence/**/trace/
+screens/*/evidence/**/_superseded/
+batch/.lock
+batch/plan_state.json
+batch/conflicts_state.json
+batch/publish_state.json

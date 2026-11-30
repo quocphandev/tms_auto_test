@@ -1,0 +1,405 @@
+{
+ "settings_links": [
+  [
+   "/settings",
+   "설정"
+  ],
+  [
+   "/settings/account",
+   ""
+  ],
+  [
+   "/settings/account",
+   "Nhat (광일)\n한성ERP프로젝트"
+  ],
+  [
+   "/settings/account",
+   ""
+  ]
+ ],
+ "공개 범위 기본값": {
+  "url": "/settings/visibility",
+  "text": "HS\n한성기업\n업무관리 시스템\n홈 / 통합 대시보드\n업무 관리\n내 업무\n전사 업무 현황\n팀 현황\n보고 / 회의\n보고 취합 현황\n부서별 보고 작성\n보고서 확정 관리\n임원회의 보고\n회의록 관리\n회의 후속조치\n공통\n주요 일정\n설정\nNhat (광일)\n한성ERP프로젝트\n로그아웃\n공통\n설정\n공개 범위 기본값\n계정 / 프로필\n계정 / 프로필\n알림 설정\n알림 설정\n업무 기준\n공개 범위 기본값\n업무 유형 관리\n보고 / 회의 기준\n보고 주기 관리\n회의유형 관리\n외부 보고서 관리\n시스템 설정\n권한 관리\n알림 채널 관리\n로그 / 감사\n공개 범위 기본값\n\n신규 업무 생성 시 기본으로 적용되는 공개 범위를 설정합니다.\n\n내 업무 공개 범위\n\n신규 내 업무 생성 시 기본으로 적용할 공개 범위를 선택합니다.\n\n전체 공개\n접근 권한이 있는 전체 사용자가 업무를 조회할 수 있습니다.\n소속 조직 공개\n업무 생성자의 소속 조직 사용자만 조회할 수 있습니다.\n참여자만 공개\n업무 생성자 및 담당자 등 해당 업무에 직접 참여하는 사용자만 조회할 수 있습니다.\n협업 업무 공개 범위\n\n신규 협업 업무 생성 시 기본으로 적용할 공개 범위를 선택합니다.\n\n전체 공개\n접근 권한이 있는 전체 사용자가 업무를 조회할 수 있습니다.\n소속 조직 공개\n협업 업무 관련 조직 사용자만 조회할 수 있습니다.\n참여자만 공개\n협업 요청자, 협업 대상자, 담당자 등 해당 업무에 직접 참여하는 사용자만 조회할 수 있습니다.\n\n설정 적용 기준\n\n변경된 기본값은 설정 저장 후 생성되는 신규 업무부터 적용됩니다. 이미 생성된 업무의 공개 범위는 변경되지 않으며, 개별 업무에서 선택한 공개 범위가 기본값보다 우선 적용됩니다.\n\n변경사항이 없습니다.\n\n취소\n저장",
+  "buttons": [
+   {
+    "text": "로그아웃",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "notifications",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "계정 / 프로필",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "알림 설정",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "공개 범위 기본값",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "업무 유형 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "보고 주기 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "회의유형 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "외부 보고서 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "권한 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "알림 채널 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "로그 / 감사",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": true,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": false,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": false,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": true,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": false,
+    "visible": true
+   },
+   {
+    "text": "",
+    "tag": "INPUT:radio",
+    "disabled": false,
+    "checked": false,
+    "visible": true
+   },
+   {
+    "text": "취소",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "저장",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   }
+  ]
+ },
+ "업무 유형 관리": {
+  "url": "/settings/task-type",
+  "text": "HS\n한성기업\n업무관리 시스템\n홈 / 통합 대시보드\n업무 관리\n내 업무\n전사 업무 현황\n팀 현황\n보고 / 회의\n보고 취합 현황\n부서별 보고 작성\n보고서 확정 관리\n임원회의 보고\n회의록 관리\n회의 후속조치\n공통\n주요 일정\n설정\nNhat (광일)\n한성ERP프로젝트\n로그아웃\n공통\n설정\n업무 유형 관리\n계정 / 프로필\n계정 / 프로필\n알림 설정\n알림 설정\n업무 기준\n공개 범위 기본값\n업무 유형 관리\n보고 / 회의 기준\n보고 주기 관리\n회의유형 관리\n외부 보고서 관리\n시스템 설정\n권한 관리\n알림 채널 관리\n로그 / 감사\n업무 유형 관리\n\n업무 생성 시 사용할 업무 유형을 관리합니다.\n\n업무 유형 추가\n전체 업무 유형 2개\n사용 중 2개\n업무 유형명\t설명\t구분\t사용 상태\t관리\n\n\n내 업무\n\n시스템 기본\n\n\t개인이 직접 생성하고 관리하는 업무\t기본 유형\t\n사용중\n\t\n수정\n삭제\n\n\n\n협업 업무\n\n시스템 기본\n\n\t다른 사용자 또는 조직과 협업 요청을 통해 수행하는 업무\t기본 유형\t\n사용중\n\t\n수정\n삭제\n\n시스템 기본 유형 안내\n\n현재는 시스템 기본 업무 유형인 '내 업무', '협업 업무'만 사용할 수 있습니다. 기본 유형은 이름 변경, 사용 중지 또는 삭제할 수 없으며 업무 유형 추가 및 변경 기능은 추후 확장 예정입니다.",
+  "buttons": [
+   {
+    "text": "로그아웃",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "notifications",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "계정 / 프로필",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "알림 설정",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "공개 범위 기본값",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "업무 유형 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "보고 주기 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "회의유형 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "외부 보고서 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "권한 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "알림 채널 관리",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "로그 / 감사",
+    "tag": "BUTTON:button",
+    "disabled": false,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "업무 유형 추가",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "수정",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "삭제",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "수정",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   },
+   {
+    "text": "삭제",
+    "tag": "BUTTON:submit",
+    "disabled": true,
+    "checked": null,
+    "visible": true
+   }
+  ]
+ },
+ "api": [
+  [
+   "GET",
+   "/api/tasks/statuses",
+   401
+  ],
+  [
+   "GET",
+   "/api/auth/pre-auth-key",
+   200
+  ],
+  [
+   "GET",
+   "/api/auth/login",
+   200
+  ],
+  [
+   "GET",
+   "/api/notifications/stream",
+   200
+  ],
+  [
+   "GET",
+   "/api/notifications/summary",
+   200
+  ],
+  [
+   "GET",
+   "/api/tasks/statuses",
+   200
+  ],
+  [
+   "GET",
+   "/api/menus",
+   200
+  ],
+  [
+   "GET",
+   "/api/auth/login",
+   200
+  ],
+  [
+   "GET",
+   "/api/dashboard/today-schedule",
+   200
+  ],
+  [
+   "GET",
+   "/api/dashboard/my-work?page=0&size=5",
+   200
+  ],
+  [
+   "GET",
+   "/api/dashboard/team/options",
+   200
+  ],
+  [
+   "GET",
+   "/api/dashboard/team?orgId=128&from=2026-11-23&to=2026-11-29",
+   200
+  ],
+  [
+   "GET",
+   "/api/menus",
+   200
+  ],
+  [
+   "GET",
+   "/api/tasks/statuses",
+   200
+  ],
+  [
+   "GET",
+   "/api/notifications/summary",
+   200
+  ],
+  [
+   "GET",
+   "/api/auth/login",
+   200
+  ],
+  [
+   "GET",
+   "/api/notifications/stream",
+   200
+  ],
+  [
+   "GET",
+   "/api/users/me",
+   200
+  ],
+  [
+   "GET",
+   "/api/admin/settings",
+   200
+  ],
+  [
+   "GET",
+   "/api/admin/task-types",
+   200
+  ]
+ ],
+ "api_non_get": [
+  [
+   "POST",
+   "/api/auth/refresh",
+   401
+  ],
+  [
+   "POST",
+   "/api/auth/erp-login",
+   200
+  ]
+ ]
+}

@@ -1,0 +1,81 @@
+HSERP-1132 — bằng chứng lưu ở C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1132\evidence\auto_20261129_2115
+>>> Tự đăng nhập bằng tài khoản HIEN trong .env (không in mật khẩu).
+
+>>> Hãy ĐĂNG NHẬP trong cửa sổ trình duyệt vừa mở (chờ tối đa 300s).
+>>> Script không nhập mật khẩu. Đăng nhập xong nó tự chạy tiếp.
+
+Đăng nhập: {'userId': 666, 'name': 'hien', 'role': 'USER'}
+
+    [ss] C001_01_list.png
+  ✓ TC_EXE_001 [PASS] UI danh sách — ô tìm, nút đăng ký, tổng số 총 N건 {'missing_controls': [], 'total_visible': True, 'columns_not_found_as_text': [], 'note': 'Tên 6 cột suy từ TC_EXE_006/007/008; đối chiếu Figma vẫn phải xem mắt'}
+  ■ TC_EXE_003 [BLOCKED] Sắp xếp ngày họp mới nhất {'reason': '<2 ngày đọc được từ bảng', 'found': 0}
+    [ss] C004_01_no_match.png
+  ✓ TC_EXE_004 [PASS] Tìm tên không khớp -> 0 mục; xoá từ khoá -> trở lại {'total_before': 3, 'total_no_match': 0, 'total_after_clear': 3, 'note': 'Kiểu tìm (LIKE) chưa có spec — ca này chỉ kiểm âm tính, chưa kiểm khớp một phần'}
+  ✓ TC_EXE_010 [PASS] Tổng số mục đổi theo điều kiện tìm kiếm {'before': 3, 'filtered': 0, 'note': "Phần 'khớp quyền xem' cần so với dữ liệu thật — chạy tay"}
+  ■ TC_EXE_006 [BLOCKED] Cột ngày họp / người đăng ký {'reason': 'không có ngày nào trong bảng'}
+    [ss] C007_01_tooltip.png
+  ✗ TC_EXE_007 [FAIL] '외 N명' + Tooltip danh sách đầy đủ {'text': 'VN규민 외 4명', 'tooltip_nodes': 0, 'note': 'Nội dung Tooltip (tên, tổ chức, avatar) xem ảnh C007_01'}
+  ■ TC_EXE_011 [BLOCKED] Click tên họp -> chi tiết {'reason': 'không có dòng dữ liệu'}
+  ■ TC_EXE_052 [BLOCKED] UI chi tiết {'reason': 'phụ thuộc 011'}
+  · TC_EXE_012 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_013 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_014 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_015 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_016 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_017 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_018 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_019 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_020 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_022 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_023 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_053 [SKIP] cần tạo dữ liệu {'note': 'chạy lại với --allow-create'}
+  · TC_EXE_002 [SKIP] 조회 권한 (3 vai trò + admin) {'note': 'cần nhiều tài khoản; sheet đánh PENDING (Q&A #40 mâu thuẫn)'}
+  · TC_EXE_005 [SKIP] Khoảng ngày họp + Làm mới {'note': 'Refresh chưa thấy trên Figma — chờ PM; bộ chọn tuần chung chưa dò selector'}
+  · TC_EXE_008 [SKIP] Số nhiệm vụ / công việc sau họp {'note': 'cần dữ liệu cuộc họp có nhiệm vụ đã tạo/liên kết việc'}
+  · TC_EXE_009 [SKIP] Nhãn 참조 {'note': 'cần đăng nhập tài khoản chỉ là 참조자'}
+  · TC_EXE_021 [SKIP] Sao chép người tham dự từ họp trước {'note': 'nút chưa vẽ trên Figma (sheet ghi cần confirm)'}
+  · TC_EXE_024 [SKIP] Popup Thêm báo cáo {'note': 'chạy tay — cần báo cáo 최종 통과 có sẵn'}
+  · TC_EXE_025 [SKIP] Tìm báo cáo trong popup {'note': 'spec mâu thuẫn tên phòng ban / tên báo cáo'}
+  · TC_EXE_026 [SKIP] Chọn nhiều báo cáo + Thêm/Hủy {'note': 'cần báo cáo 최종 통과'}
+  · TC_EXE_027 [SKIP] Không thêm lại báo cáo đã có {'note': 'chờ PM: ẩn hay vô hiệu hoá'}
+  · TC_EXE_028 [SKIP] Danh sách báo cáo đã thêm {'note': 'cần dữ liệu'}
+  · TC_EXE_029 [SKIP] Xem trước báo cáo {'note': 'cần dữ liệu'}
+  · TC_EXE_030 [SKIP] Đổi thứ tự / loại trừ báo cáo {'note': 'kéo-thả + spec chưa rõ'}
+  · TC_EXE_031 [SKIP] UI popup Viết ý kiến {'note': 'cần báo cáo đã thêm vào họp'}
+  · TC_EXE_032 [SKIP] Người phát biểu {'note': 'cần báo cáo đã thêm'}
+  · TC_EXE_033 [SKIP] Nội dung ý kiến 1000 ký tự {'note': 'cần báo cáo đã thêm'}
+  · TC_EXE_034 [SKIP] Đăng ký ý kiến / Hủy {'note': 'cần báo cáo đã thêm'}
+  · TC_EXE_035 [SKIP] Sửa/xóa ý kiến + quyền tác giả {'note': 'cần 2 tài khoản'}
+  · TC_EXE_036 [SKIP] Đổi người phát biểu giữ tác giả {'note': 'cần dữ liệu'}
+  · TC_EXE_037 [SKIP] Nhiệm vụ từ ý kiến: tự chọn báo cáo {'note': 'cần dữ liệu'}
+  · TC_EXE_038 [SKIP] UI popup Thêm nhiệm vụ {'note': 'chạy tay'}
+  · TC_EXE_039 [SKIP] Nội dung thực hiện 200 ký tự {'note': 'chạy tay'}
+  · TC_EXE_040 [SKIP] Người phụ trách (1 người) {'note': 'gán người khác sinh thông báo — chạy tay'}
+  · TC_EXE_041 [SKIP] Hạn tùy chọn {'note': 'date picker chưa dò selector'}
+  · TC_EXE_042 [SKIP] Báo cáo liên quan {'note': 'spec chưa rõ 1/nhiều'}
+  · TC_EXE_043 [SKIP] Nội dung chi tiết 1000 ký tự {'note': 'chạy tay'}
+  · TC_EXE_044 [SKIP] Sửa nhiệm vụ {'note': 'chạy tay'}
+  · TC_EXE_045 [SKIP] Xóa nhiệm vụ {'note': 'chạy tay — tránh xóa việc TMS gốc'}
+  · TC_EXE_046 [SKIP] Tạo công việc TMS từ nhiệm vụ {'note': 'tạo việc TMS thật — chạy tay'}
+  · TC_EXE_047 [SKIP] UI popup Liên kết công việc {'note': 'chạy tay'}
+  · TC_EXE_048 [SKIP] Liên kết công việc TMS hiện có {'note': 'chạy tay'}
+  · TC_EXE_049 [SKIP] Quyền sửa nhiệm vụ {'note': 'PENDING — ma trận quyền chưa xong'}
+  · TC_EXE_050 [SKIP] Bình luận 1000 ký tự {'note': 'chạy tay'}
+  · TC_EXE_051 [SKIP] Mention theo quyền {'note': 'cần 2 tài khoản'}
+  · TC_EXE_054 [SKIP] Lịch sử: thứ tự + timestamp {'note': 'chạy tay'}
+  · TC_EXE_055 [SKIP] Lịch sử: đăng ký/sửa họp {'note': 'đối chiếu 14 mẫu câu Figma'}
+  · TC_EXE_056 [SKIP] Lịch sử: người tham dự/tham chiếu {'note': 'đối chiếu 14 mẫu câu Figma'}
+  · TC_EXE_057 [SKIP] Lịch sử: báo cáo {'note': 'cần báo cáo'}
+  · TC_EXE_058 [SKIP] Lịch sử: ý kiến + nhiệm vụ {'note': 'cần dữ liệu'}
+  · TC_EXE_059 [SKIP] Lịch sử: tạo/liên kết/hủy liên kết việc {'note': 'Figma chưa có nút hủy liên kết'}
+  · TC_EXE_060 [SKIP] Quyền sửa thông tin / đổi người {'note': 'PENDING — ma trận quyền chưa xong'}
+  · TC_EXE_061 [SKIP] Popup chỉ hiện báo cáo 최종 통과 {'note': 'cần đủ 4 trạng thái báo cáo (nguồn: comment 47257)'}
+
+================ TỔNG KẾT HSERP-1132 ================
+  PASS     3
+  FAIL     1
+  BLOCKED  4
+  SKIP     53
+
+  Kết quả: C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1132\evidence\auto_20261129_2115\results.json
+  Trace:   npx playwright show-trace "C:\Users\daman\OneDrive\Tài liệu\TMS_QA_Playwright\screens\HSERP-1132\evidence\auto_20261129_2115\trace.zip"

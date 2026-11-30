@@ -1,0 +1,68 @@
+{
+ "user/settings/visibility": {
+  "final_url": "/settings/account",
+  "content_shown": false,
+  "api": [],
+  "head": "공통 | 주요 일정 | 설정 | hien | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 계정 / 프로필 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | hien | 한성ERP프로젝트 · 감사실장 | 이미지 변경 | 초기화 | JPG, PNG 이미지 파일을 사용할 수 있습니다. | 계정 정보 | 로그인 계정에 연결된 기본 "
+ },
+ "user/settings/task-type": {
+  "final_url": "/settings/account",
+  "content_shown": false,
+  "api": [],
+  "head": "공통 | 주요 일정 | 설정 | hien | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 계정 / 프로필 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | hien | 한성ERP프로젝트 · 감사실장 | 이미지 변경 | 초기화 | JPG, PNG 이미지 파일을 사용할 수 있습니다. | 계정 정보 | 로그인 계정에 연결된 기본 "
+ },
+ "admin/settings/visibility": {
+  "final_url": "/settings/visibility",
+  "content_shown": true,
+  "api": [
+   [
+    "GET",
+    "/api/admin/settings",
+    200
+   ]
+  ],
+  "head": "공통 | 주요 일정 | 설정 | 유 | 유진 | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 공개 범위 기본값 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | 업무 기준 | 공개 범위 기본값 | 업무 유형 관리 | 시스템 설정 | 권한 관리 | 로그 / 감사 | 공개 범위 기본값 |  | 신규 업무 생성 시 기본으로 적용되는 공개 범"
+ },
+ "admin/settings/task-type": {
+  "final_url": "/settings/task-type",
+  "content_shown": true,
+  "api": [
+   [
+    "GET",
+    "/api/admin/task-types",
+    200
+   ]
+  ],
+  "head": "공통 | 주요 일정 | 설정 | 유 | 유진 | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 업무 유형 관리 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | 업무 기준 | 공개 범위 기본값 | 업무 유형 관리 | 시스템 설정 | 권한 관리 | 로그 / 감사 | 업무 유형 관리 |  | 업무 생성 시 사용할 업무 유형을 관리합니다. |  | "
+ },
+ "sysadmin/settings/visibility": {
+  "final_url": "/settings/visibility",
+  "content_shown": true,
+  "api": [
+   [
+    "GET",
+    "/api/admin/settings",
+    200
+   ]
+  ],
+  "head": "공통 | 주요 일정 | 설정 | Nhat (광일) | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 공개 범위 기본값 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | 업무 기준 | 공개 범위 기본값 | 업무 유형 관리 | 보고 / 회의 기준 | 보고 주기 관리 | 회의유형 관리 | 외부 보고서 관리 | 시스템 설정 | 권한 관리 | 알"
+ },
+ "sysadmin/settings/task-type": {
+  "final_url": "/settings/task-type",
+  "content_shown": true,
+  "api": [
+   [
+    "GET",
+    "/api/admin/task-types",
+    200
+   ]
+  ],
+  "head": "공통 | 주요 일정 | 설정 | Nhat (광일) | 한성ERP프로젝트 | 로그아웃 | 공통 | 설정 | 업무 유형 관리 | 계정 / 프로필 | 계정 / 프로필 | 알림 설정 | 알림 설정 | 업무 기준 | 공개 범위 기본값 | 업무 유형 관리 | 보고 / 회의 기준 | 보고 주기 관리 | 회의유형 관리 | 외부 보고서 관리 | 시스템 설정 | 권한 관리 | 알림"
+ },
+ "B_panel_text": "HS\n한성기업\n업무관리 시스템\n홈 / 통합 대시보드\n업무 관리\n내 업무\n전사 업무 현황\n팀 현황\n보고 / 회의\n부서별 보고 작성\n보고서 확정 관리\n임원회의 보고\n회의록 관리\n회의 후속조치\n공통\n주요 일정\n설정\nhien\n한성ERP프로젝트\n로그아웃\n업무관리\n내 업무\n내 업무\n2026년 11월 5주차\n전체 업무\n222\n이번 주 표시 대상\n내 업무\n196\n개인/팀 내부 업무\n협업 업무\n26\n다부서 협업 포함\n지연\n19\n기한 초과 항목\n반려\n0\n재확인 필요\n업무 구분 : 전체\n팀/부서 : 전체\n상태 : 전체\n기본 정렬\n업무 등록\n구분\n업무명\n담당자\n참여/대상부서\n진행률\n상태\n시작일\n기한\n실제 완료일\n첨부\n협업 업무\nhien nha- QA-hien no- 29/2- test\n미지정\n부서 외 1개\n0/2(0%)\n진행중\n26.10.24(D+36)\n2\n상세\n내 업무\n[DUMMY] Chuẩn bị tài liệu cho cuộc họp tổng kết quý\nhien(한성ERP프로젝트)\n한성ERP프로젝트\n해야 할 일\n26.11.12(D+17)\n-\n상세\n내 업무\nADD NEW FULL DATA\nH\nHSFOOD1(부서)\n부서 외 1개\n0/5(0%)\n진행중\n26.11.07\n26.11.14(D+15)\n2\n상세\n내 업무\nHIEN TAO TASK CHO PHONG edit new\nVN기현(선박부서)\n한성ERP프로젝트\n0/2(0%)\n보류\n26.11.01\n26.11.14(D+15)\n-\n상세\n내 업무\ndaily- hien\nhien(한성ERP프로젝트)\n한성ERP프로젝트\n0/4(0%)\n진행중\n26.11.02\n26.11.15(D+14)\n-\n상세\n내 업무\n[QA-Claude] 1724 test\n미지정\n해야 할 일\n26.11.21\n26.11.18(D+11)\n-\n상세\n내 업무\ntoday is dl\n미지정\n해야 할 일\n26.11.19(D+10)\n-\n상세\n내 업무\nBefore dl 1day\n미지정\n해야 할 일\n26.11.20(D+9)\n-\n상세\n내 업무\nhmmm\nhien(한성ERP프로젝트)\n한성ERP프로젝트\n0/1(0%)\n해야 할 일\n26.11.23\n26.11.20(D+9)\n-\n상세\n내 업무\nhhh\nhien(한성ERP프로젝트)\n한성ERP프로젝트\n-\n해야 할 일\n26.10.10\n26.11.20(D+9)\n-\n상세\n내 업무\ntrễ hạn hserp 1720\n미지정\n1/3(33.33%)\n해야 할 일\n26.11.14\n26.11.21(D+8)\n-\n상세\n내 업무\nmain task\nhien(한성ERP프로젝트)\n한성ERP프로젝트 외 1개\n0/1(0%)\n해야 할 일\n26.11.21(D+8)\n-\n상세\n내 업무\nnhat test\nNhat (광일)(한성ERP프로젝트)\n한성ERP프로젝트\n1/3(33.33%)\n진행중\n26.11.01\n26.11.27(D+2)\n4\n상세\n협업 업무\n[QA-AI] 1120-10 제목 변경\nNhat (광일)(한성ERP프로젝트)\n한성ERP프로젝트\n0/2(0%)\n보류\n26.11.25\n26.11.29\n-\n상세\n내 업무\nnoti task\n미지정\n한성ERP프로젝트\n-\n해야 할 일\n26.11.12\n",
+ "B_type_label_count": {
+  "업무 유형": 0,
+  "유형": 0
+ },
+ "B_selects": []
+}

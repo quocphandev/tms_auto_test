@@ -1,0 +1,13 @@
+{
+ "when": "2026-11-28T21:47:13",
+ "seconds": 64,
+ "turns": 12,
+ "usage": {
+  "in": 53524,
+  "out": 8711,
+  "cache_read": 362688,
+  "cost": 0.3374428
+ },
+ "session_id": "7b89aa4c-0ae9-4c38-b723-7b32c5edd27b",
+ "subtype": "success"
+}

@@ -1,0 +1,389 @@
+{
+  "ticket": "HSERP-1132",
+  "run_at": "2026-11-29T21:16:53.331950+09:00",
+  "me": {
+    "userId": 666,
+    "name": "hien",
+    "role": "USER"
+  },
+  "created_meetings": [],
+  "results": [
+    {
+      "tc": "TC_EXE_001",
+      "name": "UI danh sách — ô tìm, nút đăng ký, tổng số 총 N건",
+      "status": "PASS",
+      "missing_controls": [],
+      "total_visible": true,
+      "columns_not_found_as_text": [],
+      "note": "Tên 6 cột suy từ TC_EXE_006/007/008; đối chiếu Figma vẫn phải xem mắt"
+    },
+    {
+      "tc": "TC_EXE_003",
+      "name": "Sắp xếp ngày họp mới nhất",
+      "status": "BLOCKED",
+      "reason": "<2 ngày đọc được từ bảng",
+      "found": 0
+    },
+    {
+      "tc": "TC_EXE_004",
+      "name": "Tìm tên không khớp -> 0 mục; xoá từ khoá -> trở lại",
+      "status": "PASS",
+      "total_before": 3,
+      "total_no_match": 0,
+      "total_after_clear": 3,
+      "note": "Kiểu tìm (LIKE) chưa có spec — ca này chỉ kiểm âm tính, chưa kiểm khớp một phần"
+    },
+    {
+      "tc": "TC_EXE_010",
+      "name": "Tổng số mục đổi theo điều kiện tìm kiếm",
+      "status": "PASS",
+      "before": 3,
+      "filtered": 0,
+      "note": "Phần 'khớp quyền xem' cần so với dữ liệu thật — chạy tay"
+    },
+    {
+      "tc": "TC_EXE_006",
+      "name": "Cột ngày họp / người đăng ký",
+      "status": "BLOCKED",
+      "reason": "không có ngày nào trong bảng"
+    },
+    {
+      "tc": "TC_EXE_007",
+      "name": "'외 N명' + Tooltip danh sách đầy đủ",
+      "status": "FAIL",
+      "text": "VN규민 외 4명",
+      "tooltip_nodes": 0,
+      "note": "Nội dung Tooltip (tên, tổ chức, avatar) xem ảnh C007_01"
+    },
+    {
+      "tc": "TC_EXE_011",
+      "name": "Click tên họp -> chi tiết",
+      "status": "BLOCKED",
+      "reason": "không có dòng dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_052",
+      "name": "UI chi tiết",
+      "status": "BLOCKED",
+      "reason": "phụ thuộc 011"
+    },
+    {
+      "tc": "TC_EXE_012",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_013",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_014",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_015",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_016",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_017",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_018",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_019",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_020",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_022",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_023",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_053",
+      "name": "cần tạo dữ liệu",
+      "status": "SKIP",
+      "note": "chạy lại với --allow-create"
+    },
+    {
+      "tc": "TC_EXE_002",
+      "name": "조회 권한 (3 vai trò + admin)",
+      "status": "SKIP",
+      "note": "cần nhiều tài khoản; sheet đánh PENDING (Q&A #40 mâu thuẫn)"
+    },
+    {
+      "tc": "TC_EXE_005",
+      "name": "Khoảng ngày họp + Làm mới",
+      "status": "SKIP",
+      "note": "Refresh chưa thấy trên Figma — chờ PM; bộ chọn tuần chung chưa dò selector"
+    },
+    {
+      "tc": "TC_EXE_008",
+      "name": "Số nhiệm vụ / công việc sau họp",
+      "status": "SKIP",
+      "note": "cần dữ liệu cuộc họp có nhiệm vụ đã tạo/liên kết việc"
+    },
+    {
+      "tc": "TC_EXE_009",
+      "name": "Nhãn 참조",
+      "status": "SKIP",
+      "note": "cần đăng nhập tài khoản chỉ là 참조자"
+    },
+    {
+      "tc": "TC_EXE_021",
+      "name": "Sao chép người tham dự từ họp trước",
+      "status": "SKIP",
+      "note": "nút chưa vẽ trên Figma (sheet ghi cần confirm)"
+    },
+    {
+      "tc": "TC_EXE_024",
+      "name": "Popup Thêm báo cáo",
+      "status": "SKIP",
+      "note": "chạy tay — cần báo cáo 최종 통과 có sẵn"
+    },
+    {
+      "tc": "TC_EXE_025",
+      "name": "Tìm báo cáo trong popup",
+      "status": "SKIP",
+      "note": "spec mâu thuẫn tên phòng ban / tên báo cáo"
+    },
+    {
+      "tc": "TC_EXE_026",
+      "name": "Chọn nhiều báo cáo + Thêm/Hủy",
+      "status": "SKIP",
+      "note": "cần báo cáo 최종 통과"
+    },
+    {
+      "tc": "TC_EXE_027",
+      "name": "Không thêm lại báo cáo đã có",
+      "status": "SKIP",
+      "note": "chờ PM: ẩn hay vô hiệu hoá"
+    },
+    {
+      "tc": "TC_EXE_028",
+      "name": "Danh sách báo cáo đã thêm",
+      "status": "SKIP",
+      "note": "cần dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_029",
+      "name": "Xem trước báo cáo",
+      "status": "SKIP",
+      "note": "cần dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_030",
+      "name": "Đổi thứ tự / loại trừ báo cáo",
+      "status": "SKIP",
+      "note": "kéo-thả + spec chưa rõ"
+    },
+    {
+      "tc": "TC_EXE_031",
+      "name": "UI popup Viết ý kiến",
+      "status": "SKIP",
+      "note": "cần báo cáo đã thêm vào họp"
+    },
+    {
+      "tc": "TC_EXE_032",
+      "name": "Người phát biểu",
+      "status": "SKIP",
+      "note": "cần báo cáo đã thêm"
+    },
+    {
+      "tc": "TC_EXE_033",
+      "name": "Nội dung ý kiến 1000 ký tự",
+      "status": "SKIP",
+      "note": "cần báo cáo đã thêm"
+    },
+    {
+      "tc": "TC_EXE_034",
+      "name": "Đăng ký ý kiến / Hủy",
+      "status": "SKIP",
+      "note": "cần báo cáo đã thêm"
+    },
+    {
+      "tc": "TC_EXE_035",
+      "name": "Sửa/xóa ý kiến + quyền tác giả",
+      "status": "SKIP",
+      "note": "cần 2 tài khoản"
+    },
+    {
+      "tc": "TC_EXE_036",
+      "name": "Đổi người phát biểu giữ tác giả",
+      "status": "SKIP",
+      "note": "cần dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_037",
+      "name": "Nhiệm vụ từ ý kiến: tự chọn báo cáo",
+      "status": "SKIP",
+      "note": "cần dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_038",
+      "name": "UI popup Thêm nhiệm vụ",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_039",
+      "name": "Nội dung thực hiện 200 ký tự",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_040",
+      "name": "Người phụ trách (1 người)",
+      "status": "SKIP",
+      "note": "gán người khác sinh thông báo — chạy tay"
+    },
+    {
+      "tc": "TC_EXE_041",
+      "name": "Hạn tùy chọn",
+      "status": "SKIP",
+      "note": "date picker chưa dò selector"
+    },
+    {
+      "tc": "TC_EXE_042",
+      "name": "Báo cáo liên quan",
+      "status": "SKIP",
+      "note": "spec chưa rõ 1/nhiều"
+    },
+    {
+      "tc": "TC_EXE_043",
+      "name": "Nội dung chi tiết 1000 ký tự",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_044",
+      "name": "Sửa nhiệm vụ",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_045",
+      "name": "Xóa nhiệm vụ",
+      "status": "SKIP",
+      "note": "chạy tay — tránh xóa việc TMS gốc"
+    },
+    {
+      "tc": "TC_EXE_046",
+      "name": "Tạo công việc TMS từ nhiệm vụ",
+      "status": "SKIP",
+      "note": "tạo việc TMS thật — chạy tay"
+    },
+    {
+      "tc": "TC_EXE_047",
+      "name": "UI popup Liên kết công việc",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_048",
+      "name": "Liên kết công việc TMS hiện có",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_049",
+      "name": "Quyền sửa nhiệm vụ",
+      "status": "SKIP",
+      "note": "PENDING — ma trận quyền chưa xong"
+    },
+    {
+      "tc": "TC_EXE_050",
+      "name": "Bình luận 1000 ký tự",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_051",
+      "name": "Mention theo quyền",
+      "status": "SKIP",
+      "note": "cần 2 tài khoản"
+    },
+    {
+      "tc": "TC_EXE_054",
+      "name": "Lịch sử: thứ tự + timestamp",
+      "status": "SKIP",
+      "note": "chạy tay"
+    },
+    {
+      "tc": "TC_EXE_055",
+      "name": "Lịch sử: đăng ký/sửa họp",
+      "status": "SKIP",
+      "note": "đối chiếu 14 mẫu câu Figma"
+    },
+    {
+      "tc": "TC_EXE_056",
+      "name": "Lịch sử: người tham dự/tham chiếu",
+      "status": "SKIP",
+      "note": "đối chiếu 14 mẫu câu Figma"
+    },
+    {
+      "tc": "TC_EXE_057",
+      "name": "Lịch sử: báo cáo",
+      "status": "SKIP",
+      "note": "cần báo cáo"
+    },
+    {
+      "tc": "TC_EXE_058",
+      "name": "Lịch sử: ý kiến + nhiệm vụ",
+      "status": "SKIP",
+      "note": "cần dữ liệu"
+    },
+    {
+      "tc": "TC_EXE_059",
+      "name": "Lịch sử: tạo/liên kết/hủy liên kết việc",
+      "status": "SKIP",
+      "note": "Figma chưa có nút hủy liên kết"
+    },
+    {
+      "tc": "TC_EXE_060",
+      "name": "Quyền sửa thông tin / đổi người",
+      "status": "SKIP",
+      "note": "PENDING — ma trận quyền chưa xong"
+    },
+    {
+      "tc": "TC_EXE_061",
+      "name": "Popup chỉ hiện báo cáo 최종 통과",
+      "status": "SKIP",
+      "note": "cần đủ 4 trạng thái báo cáo (nguồn: comment 47257)"
+    }
+  ]
+}

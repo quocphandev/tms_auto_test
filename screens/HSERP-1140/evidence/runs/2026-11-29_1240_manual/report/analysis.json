@@ -1,0 +1,240 @@
+{
+ "title": "설정 > 업무 기준 (공개 범위 기본값, 업무 유형 관리) — IWS-TMS-023 (Cài đặt > Tiêu chuẩn công việc)",
+ "intro": "Quan sát chỉ đọc trên môi trường Test bằng các tài khoản theo vai trò; chưa đổi hay lưu cấu hình nào. Hai màn hiển thị đúng phần lớn kỳ vọng; còn 2 điểm cần PM/BA xác nhận (quyền của Admin, nhãn lựa chọn).",
+ "summary_note": "5 ca cần ghi cài đặt chung chưa chạy vì chưa được phép.",
+ "findings": [
+  {
+   "case": "TC_WST_001",
+   "tag": "diff",
+   "title": "Admin (관리자) cũng xem và mở được 2 màn cài đặt",
+   "expected": "Chỉ 시스템관리자 dùng được; vai trò khác không thấy / không truy cập được",
+   "actual": [
+    "Tài khoản trang (관리자) thấy menu 업무 기준 và mở được /settings/visibility, /settings/task-type, API admin trả 200",
+    "Ghi chú của ca trong Sheet cũng hỏi Admin có được xem không"
+   ]
+  },
+  {
+   "case": "TC_WST_002",
+   "tag": "diff",
+   "title": "Nhãn 3 lựa chọn khác text kỳ vọng",
+   "expected": "전체 공개 / 지정 대상 공개 / 업무 생성자만 보기",
+   "actual": [
+    "Thực tế: 전체 공개 / 소속 조직 공개 / 참여자만 공개",
+    "Cùng với ghi chú của ca: form task đang dùng 전체 공개 / 지정 대상 공개 / 담당자만 — cần xác nhận cách map"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "TC_WST_001",
+   "title": "Quyền truy cập mục Cài đặt công việc 업무 기준 메뉴 접근 권한",
+   "tag": "diff",
+   "expected": "- Chỉ Quản trị viên hệ thống sử dụng được 2 màn này\n- Vai trò khác không thấy / không truy cập được (kể cả nhập URL)\n\n- 시스템관리자 전용\n- 그 외 역할은 미노출 / URL 접근 차단",
+   "actual": [
+    "사용자 (người dùng thường: hien, phong, qatest02): menu 설정 chỉ có 계정/프로필 và 알림 설정; nhập thẳng /settings/visibility và /settings/task-type bị chuyển về /settings/account, không gọi API admin",
+    "시스템관리자 (System Admin: hoangnhat): thấy nhóm 업무 기준 và mở được cả 2 màn",
+    "관리자 (Admin: trang): cũng thấy menu 업무 기준 và mở được cả 2 màn (API /api/admin/settings, /api/admin/task-types trả 200)",
+    "Tài khoản phong2 đăng nhập không được nên chưa kiểm"
+   ],
+   "note": "Sheet ghi 시스템관리자 전용 nhưng chính ghi chú của ca hỏi 'Admin có được xem không → confirm' → cần PM chốt",
+   "screens": [
+    {
+     "file": "S00_menu_settings.png",
+     "caption": "Menu 설정 của System Admin"
+    },
+    {
+     "file": "A_user_settings_visibility.png",
+     "caption": "Người dùng thường nhập URL → về trang tài khoản"
+    },
+    {
+     "file": "A_admin_settings_visibility.png",
+     "caption": "Admin (관리자) mở được màn 공개 범위 기본값"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_002",
+   "title": "UI - Phạm vi công khai mặc định UI - 공개 범위 기본값",
+   "tag": "diff",
+   "expected": "- 2 khu vực riêng: Công việc của tôi và Công việc phối hợp\n- Mỗi khu vực 3 lựa chọn kèm mô tả: 전체 공개 / 지정 대상 공개 / 업무 생성자만 보기\n- Dòng hướng dẫn: giá trị mới chỉ áp dụng cho công việc tạo sau khi lưu\n- Nút Hủy / Lưu\n\n- 내 업무 / 협업 업무 각각 설정\n- 전체 공개 / 지정 대상 공개 / 업무 생성자만 보기 공개 및 설명\n- 적용 안내 문구, 취소 / 저장",
+   "actual": [
+    "Có 2 khu vực: 내 업무 공개 범위 và 협업 업무 공개 범위, mỗi khu vực có 3 lựa chọn kèm mô tả",
+    "Nhãn 3 lựa chọn thực tế: 전체 공개 / 소속 조직 공개 / 참여자만 공개 (kỳ vọng ghi 전체 공개 / 지정 대상 공개 / 업무 생성자만 보기)",
+    "Có khối 설정 적용 기준 (giá trị mới chỉ áp dụng cho task tạo sau khi lưu) và nút 취소 / 저장"
+   ],
+   "note": "Ghi chú của ca trong Sheet đã nêu 3 lựa chọn là 전체 / 소속 조직 / 참여자만 → khác text kỳ vọng, cần BA xác nhận cách map",
+   "screens": [
+    {
+     "file": "S01_public_scope.png",
+     "caption": "Màn 공개 범위 기본값"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_003",
+   "title": "Giá trị mặc định ban đầu 최초 기본값",
+   "tag": "pass",
+   "expected": "- Cả 2 loại đều đang chọn Công khai toàn bộ (전체 공개)\n- Nút Lưu disable khi chưa đổi\n\n- 모두 전체 공개\n- 변경 전 저장 비활성",
+   "actual": [
+    "Cả 2 loại đang chọn 전체 공개",
+    "Nút 취소 và 저장 đều disabled; dòng '변경사항이 없습니다.'"
+   ],
+   "note": "Chỉ xác nhận trạng thái hiện tại; không biết đây có phải 'lần đầu chưa từng lưu' hay không",
+   "screens": [
+    {
+     "file": "S01_public_scope.png",
+     "caption": "Mặc định 전체 공개, nút Lưu disabled"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_004",
+   "title": "Lưu / Hủy 저장 / 취소",
+   "tag": "man",
+   "expected": "- Bước 1: nút Lưu được bật\n- Bước 2: trở về trạng thái đã lưu lần cuối\n- Bước 3: lưu thành công, refresh vẫn giữ giá trị mới\n\n- 변경 시 저장 활성\n- 취소 시 마지막 저장 상태 복원\n- 저장 후 유지",
+   "actual": [
+    "Chưa chạy: ca cần đổi và lưu cài đặt dùng chung cho toàn hệ thống"
+   ],
+   "note": "Cần người dùng cho phép trước khi ghi dữ liệu",
+   "screens": []
+  },
+  {
+   "id": "TC_WST_005",
+   "title": "Áp dụng cho công việc tạo mới 신규 업무에 기본값 적용",
+   "tag": "man",
+   "expected": "- Form mới lấy đúng giá trị mặc định theo từng loại\n\n- 업무 유형별 설정한 기본값 적용",
+   "actual": [
+    "Chưa chạy: ca cần đổi và lưu cài đặt dùng chung cho toàn hệ thống, tạo task [QA-AI]"
+   ],
+   "note": "Cần người dùng cho phép trước khi ghi dữ liệu",
+   "screens": []
+  },
+  {
+   "id": "TC_WST_006",
+   "title": "Không đổi công việc đã tạo 기존 업무 미변경",
+   "tag": "man",
+   "expected": "- Task X vẫn là 전체 공개, quyền xem không đổi\n\n- 기존 업무의 공개 범위 변경하지 않음",
+   "actual": [
+    "Chưa chạy: ca cần đổi và lưu cài đặt dùng chung cho toàn hệ thống"
+   ],
+   "note": "Cần người dùng cho phép trước khi ghi dữ liệu",
+   "screens": []
+  },
+  {
+   "id": "TC_WST_007",
+   "title": "Giá trị riêng ở từng task được ưu tiên 개별 업무 공개 범위 우선",
+   "tag": "man",
+   "expected": "- Task lưu với 전체 공개 (giá trị người dùng chọn)\n- Sửa được phạm vi ở từng task\n\n- 개별 업무 설정이 기본값보다 우선",
+   "actual": [
+    "Chưa chạy: ca cần đổi và lưu cài đặt dùng chung cho toàn hệ thống, tạo task [QA-AI]"
+   ],
+   "note": "Cần người dùng cho phép trước khi ghi dữ liệu",
+   "screens": []
+  },
+  {
+   "id": "TC_WST_008",
+   "title": "UI - Quản lý loại công việc UI - 업무 유형 관리",
+   "tag": "part",
+   "expected": "- Chỉ có 2 loại: Công việc của tôi, Công việc phối hợp, kèm mô tả; cả 2 ở trạng thái Đang sử dụng (사용중)\n- Có dòng thông báo hiện chỉ dùng được 2 loại mặc định của hệ thống\n- Đúng design Figma\n\n- 내 업무 / 협업 업무 2개, 모두 사용중\n- 기본 유형만 사용 가능 안내 문구",
+   "actual": [
+    "Có đúng 2 loại: 내 업무 và 협업 업무, mỗi loại có mô tả, phân loại '기본 유형', trạng thái 사용중 (사용 중 2개 / 전체 2개)",
+    "Có khối 시스템 기본 유형 안내: hiện chỉ dùng được 2 loại mặc định, không đổi tên/ngừng/xóa"
+   ],
+   "note": "Chưa đối chiếu design Figma (node 1755:18632) nên chỉ đạt một phần",
+   "screens": [
+    {
+     "file": "S02_task_types.png",
+     "caption": "Màn 업무 유형 관리"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_009",
+   "title": "Các nút Thêm / Sửa / Xóa / đổi trạng thái bị khóa 추가 / 수정 / 삭제 / 사용상태 비활성",
+   "tag": "pass",
+   "expected": "- Tất cả ở trạng thái disabled, click không có tác dụng\n- 2 loại luôn ở trạng thái Đang sử dụng\n\n- 모두 Disabled, 두 유형 사용중 고정",
+   "actual": [
+    "업무 유형 추가 và 수정 / 삭제 của cả 2 loại: thuộc tính disabled = true",
+    "Cột trạng thái chỉ hiển thị chữ 사용중, không có công tắc để bấm"
+   ],
+   "note": "Không click thử các nút để tránh thay đổi dữ liệu; dựa vào thuộc tính disabled của DOM",
+   "screens": [
+    {
+     "file": "S02_task_types.png",
+     "caption": "Các nút bị khóa"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_010",
+   "title": "Loại công việc ở form đăng ký 등록 폼 업무 유형 일치",
+   "tag": "pass",
+   "expected": "- Chỉ có Công việc của tôi và Công việc phối hợp, khớp với màn Quản lý loại\n\n- 내 업무 / 협업 업무만 노출",
+   "actual": [
+    "Form 업무 등록 (dashboard) có dropdown loại ở góc trên; mở ra chỉ có 내 업무 và 협업 업무",
+    "Khớp với màn 업무 유형 관리"
+   ],
+   "note": "Quan sát bằng ảnh (dropdown không dùng role=option); không chọn, không nhập tiêu đề nên không tạo task",
+   "screens": [
+    {
+     "file": "B_01_register_panel.png",
+     "caption": "Form 업무 등록"
+    },
+    {
+     "file": "B_02_type_dropdown_open.png",
+     "caption": "Dropdown loại công việc"
+    }
+   ]
+  },
+  {
+   "id": "TC_WST_011",
+   "title": "Ghi log thay đổi cài đặt chung 공용 설정 변경 로그",
+   "tag": "man",
+   "expected": "- Có 1 log 공용 설정 변경: mục, giá trị trước → sau, người thay đổi\n- Chỉ ghi mục thực sự thay đổi\n\n- 공용 설정 변경 로그, 이전·변경 후 값, 실제 변경 항목만",
+   "actual": [
+    "Chưa chạy: ca cần đổi và lưu cài đặt dùng chung cho toàn hệ thống"
+   ],
+   "note": "Cần người dùng cho phép trước khi ghi dữ liệu",
+   "screens": []
+  }
+ ],
+ "data_notes": [
+  "Không tạo hay sửa dữ liệu nào trên web test (không có dữ liệu [QA-AI])"
+ ],
+ "limits": [
+  "Chưa đối chiếu Figma (node 1755:18632)",
+  "Tài khoản phong2 đăng nhập không được nên chưa kiểm quyền với tài khoản đó",
+  "Quyền chặn truy cập mới kiểm ở phía giao diện (bị chuyển trang, không gọi API admin); chưa gọi API trực tiếp bằng token của người dùng thường",
+  "5 ca ghi cài đặt chung (004–007, 011) chưa chạy; Jira HSERP-1140 không có comment chốt của PM"
+ ],
+ "glossary": [
+  {
+   "ko": "공개 범위 기본값",
+   "vi": "Phạm vi công khai mặc định"
+  },
+  {
+   "ko": "업무 유형 관리",
+   "vi": "Quản lý loại công việc"
+  },
+  {
+   "ko": "시스템관리자",
+   "vi": "Quản trị viên hệ thống"
+  },
+  {
+   "ko": "관리자",
+   "vi": "Quản trị viên"
+  },
+  {
+   "ko": "사용자",
+   "vi": "Người dùng"
+  },
+  {
+   "ko": "사용중",
+   "vi": "Đang sử dụng"
+  },
+  {
+   "ko": "기준 확인",
+   "vi": "Cần xác nhận tiêu chí"
+  }
+ ]
+}

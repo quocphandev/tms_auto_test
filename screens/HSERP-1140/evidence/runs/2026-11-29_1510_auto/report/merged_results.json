@@ -1,0 +1,152 @@
+{
+ "ticket": "HSERP-1140",
+ "tab": "HSERP- 1140 (023)",
+ "run_at": "2026-11-29T13:12:17",
+ "results": [
+  {
+   "tc": "TC_WST_001",
+   "name": "Quyền truy cập menu cài đặt",
+   "status": "SKIP",
+   "note": "cần 3 vai trò (user/admin/sysadmin); Admin có được xem không còn 기준 확인",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_002",
+   "name": "2 khu vực × 3 lựa chọn + mô tả, dòng hướng dẫn, nút 취소/저장",
+   "status": "PASS",
+   "missing_sections": [],
+   "option_counts": {
+    "전체 공개": 2,
+    "소속 조직 공개": 2,
+    "참여자만 공개": 2
+   },
+   "apply_notice": true,
+   "buttons": {
+    "취소": 1,
+    "저장": 1
+   },
+   "radios": 6,
+   "note": "기준 확인: màn thật là 전체 공개 / 소속 조직 공개 / 참여자만 공개; Sheet ghi 지정 대상 공개 / 업무 생성자만 보기 (Sheet note đã nêu cần confirm map). Đối chiếu Figma xem ảnh C002_01",
+   "video_start_s": 9.1,
+   "video_end_s": 26.5,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1510_auto"
+  },
+  {
+   "tc": "TC_WST_003",
+   "name": "Cả 2 loại chọn 전체 공개; 저장 disabled khi chưa đổi",
+   "status": "PASS",
+   "radios": [
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "save_disabled": true,
+   "cancel_disabled": true,
+   "note": "Chỉ xác nhận trạng thái hiện tại; không chứng minh được 'chưa từng lưu'",
+   "video_start_s": 26.5,
+   "video_end_s": 43.8,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1510_auto"
+  },
+  {
+   "tc": "TC_WST_004",
+   "name": "Lưu / Hủy",
+   "status": "SKIP",
+   "note": "ghi cài đặt chung (ảnh hưởng toàn hệ thống)",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_005",
+   "name": "Áp dụng cho công việc mới",
+   "status": "SKIP",
+   "note": "ghi cài đặt + tạo task",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_006",
+   "name": "Không đổi công việc đã tạo",
+   "status": "SKIP",
+   "note": "ghi cài đặt chung",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_007",
+   "name": "Phạm vi riêng từng task ưu tiên",
+   "status": "SKIP",
+   "note": "tạo task [QA-AI] + đổi cài đặt",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_008",
+   "name": "2 loại 내 업무/협업 업무, mô tả, cả 2 사용중, có thông báo",
+   "status": "PASS",
+   "missing": [],
+   "using_count": 2,
+   "notice": true,
+   "summary_2": true,
+   "api_status": 200,
+   "api_count": 2,
+   "note": "Đối chiếu Figma chưa tự động — xem ảnh C008_01",
+   "video_start_s": 43.8,
+   "video_end_s": 61.2,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1510_auto"
+  },
+  {
+   "tc": "TC_WST_009",
+   "name": "Nút 추가/수정/삭제 đều disabled (đọc thuộc tính, không click)",
+   "status": "PASS",
+   "disabled_by_button": {
+    "업무 유형 추가": [
+     true
+    ],
+    "수정": [
+     true,
+     true
+    ],
+    "삭제": [
+     true,
+     true
+    ]
+   },
+   "switch_or_checkbox": 0,
+   "note": "Không click để tránh đổi dữ liệu; 사용상태 là chữ '사용중' cố định (không có toggle)",
+   "video_start_s": 61.2,
+   "video_end_s": 78.5,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1510_auto"
+  },
+  {
+   "tc": "TC_WST_010",
+   "name": "Dropdown loại ở form chỉ có 내 업무 / 협업 업무",
+   "status": "PASS",
+   "options": [
+    "내 업무",
+    "협업 업무"
+   ],
+   "note": "Chỉ mở form + dropdown, không lưu. Khớp màn 업무 유형 관리 (008)",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  },
+  {
+   "tc": "TC_WST_011",
+   "name": "Log thay đổi cài đặt chung",
+   "status": "SKIP",
+   "note": "ghi cài đặt + tra log HSERP-1142",
+   "video_start_s": 74.9,
+   "video_end_s": 93.9,
+   "run": "screens/HSERP-1140/evidence/runs/2026-11-29_1456_auto"
+  }
+ ]
+}

@@ -1,0 +1,372 @@
+{
+  "ticket": "HSERP-1128",
+  "run_at": "2026-11-28T19:39:59.952303+09:00",
+  "me": {
+    "userId": 666,
+    "name": "hien",
+    "role": "USER"
+  },
+  "results": [
+    {
+      "tc": "TC_FUP_001",
+      "name": "UI tổng thể: 5 thẻ, bộ lọc, bảng 7 cột, 총 N건",
+      "status": "PASS",
+      "missing_cards": [],
+      "missing_filters": [],
+      "search_box": true,
+      "missing_columns": [],
+      "headers": [
+        "",
+        "회의명",
+        "회의일자",
+        "작성자",
+        "참석자",
+        "후속조치 업무",
+        "상태",
+        "총 32건"
+      ],
+      "total_visible": true,
+      "note": "Cột '등록' (nút +) và khớp Figma xem ảnh C001_01",
+      "video_start_s": 8.2,
+      "video_end_s": 41.3
+    },
+    {
+      "tc": "TC_FUP_002",
+      "name": "Số dòng con = số '후속조치 N건'",
+      "status": "PASS",
+      "meeting": "meeting minutes",
+      "expected_children": 1,
+      "children_found": 1,
+      "late_format_seen": false,
+      "note": "Dòng con nhận diện bằng ký tự '↳' ở đầu dòng; nếu app dùng icon khác thì kids=0. Định dạng trễ hạn YY.MM.DD(D+n) chỉ ghi nhận nếu có task trễ",
+      "video_start_s": 41.3,
+      "video_end_s": 75.2
+    },
+    {
+      "tc": "TC_FUP_003",
+      "name": "Ngày họp giảm dần (so chuỗi YYYY.MM.DD)",
+      "status": "PASS",
+      "inversions": 0,
+      "first": [
+        "2026.11.27",
+        "2026.11.27",
+        "2026.11.26",
+        "2026.11.26",
+        "2026.11.26"
+      ],
+      "note": "Thứ tự 2 (giờ bắt đầu) không hiển thị nên không kiểm; cặp cùng ngày mà tên giảm dần (tham khảo, có thể do giờ khác): []",
+      "video_start_s": 75.3,
+      "video_end_s": 108.3
+    },
+    {
+      "tc": "TC_FUP_004",
+      "name": "Chọn tuần -> chỉ họp trong tuần (gồm 2 đầu); thẻ và 총 N건 cập nhật cùng lúc",
+      "status": "PASS",
+      "week_before_total": 32,
+      "week4_total": 4,
+      "cards": {
+        "참여 회의": 4,
+        "후속조치 업무": 4,
+        "진행중": 0,
+        "지연": 1,
+        "완료": 0
+      },
+      "dates": [
+        "2026.11.18",
+        "2026.11.20",
+        "2026.11.22"
+      ],
+      "all_dates_in_16_22": true,
+      "options": [
+        "선택된 기간",
+        "2026년 11월 5주차",
+        "11.23 ~ 11.29",
+        "빠른 선택",
+        "이번주",
+        "11.23 ~ 11.29",
+        "지난주",
+        "11.16 ~ 11.22",
+        "다음주",
+        "12.01 ~ 12.06",
+        "1주차",
+        "11.01 ~ 11.01"
+      ],
+      "note": "Chỉ kiểm tuần 4 (16–22/11); tuần có cuộc họp ngày biên (Thứ Hai/Chủ Nhật) và tuần rỗng chạy tay",
+      "video_start_s": 108.3,
+      "video_end_s": 164.8
+    },
+    {
+      "tc": "TC_FUP_005",
+      "name": "Từ khoá khớp -> chỉ thấy họp chứa từ khoá; từ khoá lạ -> trống",
+      "status": "PASS",
+      "keyword": "me",
+      "rows": 2,
+      "not_containing": [],
+      "empty_state_ok": true,
+      "note": "Nhấn Enter để tra cứu; nếu app chỉ nhận nút 조회 thì ca có thể BLOCKED/FAIL giả — xem ảnh",
+      "video_start_s": 164.8,
+      "video_end_s": 246.8
+    },
+    {
+      "tc": "TC_FUP_006",
+      "name": "Dropdown 회의 유형 có 전체/회의/임원회의 và lọc đúng loại",
+      "status": "PASS",
+      "options": [
+        "전체",
+        "임원회의",
+        "회의"
+      ],
+      "missing_options": [],
+      "mismatches": {},
+      "counts": {
+        "회의": {
+          "rows": 10,
+          "total": 29
+        },
+        "임원회의": {
+          "rows": 3,
+          "total": 3
+        }
+      },
+      "note": "기준 확인: màn thật hiện 회의 / 임원회의, testcase ghi 일반 / 임원 (Sheet vòng 2 đã ghi nhận)",
+      "video_start_s": 246.8,
+      "video_end_s": 329.6
+    },
+    {
+      "tc": "TC_FUP_007",
+      "name": "Dropdown Người soạn: có ô tìm, lọc đúng người",
+      "status": "PASS",
+      "picked": "석현(한성ERP프로젝트)",
+      "search_box": true,
+      "rows": 2,
+      "total": 2,
+      "other_writers": [],
+      "note": "Tìm theo tên/tên team trong ô tìm của dropdown chạy tay; ở đây chỉ kiểm chọn 1 người rồi 조회",
+      "video_start_s": 329.6,
+      "video_end_s": 385.6
+    },
+    {
+      "tc": "TC_FUP_008",
+      "name": "Dropdown 업무 상태 đủ 7 giá trị TMS",
+      "status": "PASS",
+      "options": [
+        "전체",
+        "해야 할 일",
+        "진행중",
+        "완료",
+        "보류",
+        "반려",
+        "제외"
+      ],
+      "missing": [],
+      "note": "Phần lọc 'chỉ hiện họp có việc ở trạng thái đó' + dòng con hiện tất cả hay chỉ task khớp (sheet đang hỏi PM) chạy tay",
+      "video_start_s": 385.6,
+      "video_end_s": 419.5
+    },
+    {
+      "tc": "TC_FUP_009",
+      "name": "초기화 xoá điều kiện, tra cứu lại về mặc định",
+      "status": "PASS",
+      "total_before": 32,
+      "total_after": 32,
+      "search_box_value": "",
+      "note": "Chỉ kiểm điều kiện tên họp; kết hợp loại/người soạn/trạng thái chạy tay",
+      "video_start_s": 419.5,
+      "video_end_s": 485.2
+    },
+    {
+      "tc": "TC_FUP_010",
+      "name": "Định dạng '-', 'A', 'A, B', 'A, B 외 N명' (chỉ kiểm mẫu chữ)",
+      "status": "PASS",
+      "checked": 10,
+      "bad_format": [],
+      "sample": [
+        "hien",
+        "-",
+        "석현, Nhat (광일)",
+        "HSFOOD1"
+      ],
+      "note": "Đúng số N, thứ tự theo đăng ký, một dòng + '…', không avatar: cần đối chiếu dữ liệu — chạy tay",
+      "video_start_s": 485.2,
+      "video_end_s": 518.3
+    },
+    {
+      "tc": "TC_FUP_011",
+      "name": "Popover '참석자 {n}명' + danh sách Tên(Tổ chức)",
+      "status": "FAIL",
+      "meeting": "[hien] R1124 FUP C 참석3",
+      "opened_by": "hover",
+      "title_found": "참석자 (3)명",
+      "popover_text": "참석자 (3)명 | Nhat (광일)(한성ERP프로젝트) | Q | QA_TEST_TC09(유통1팀) | T | TMS_ADMIN(부서)",
+      "note": "Sheet/Figma: tiêu đề '참석자 3명' (không có ngoặc). Thanh cuộn khi >5 người chưa kiểm (thiếu dữ liệu)",
+      "video_start_s": 518.3,
+      "video_end_s": 552.4
+    },
+    {
+      "tc": "TC_FUP_012",
+      "name": "작성자 chuỗi >10 ký tự bị cắt thành 10 + '...'",
+      "status": "PASS",
+      "samples": [
+        "hien(한성ERP…",
+        "hien(한성ERP…",
+        "석\n석현(한성ERP프로…",
+        "hien(한성ERP…"
+      ],
+      "truncated_seen": 10,
+      "too_long": [],
+      "note": "Tooltip khi hover bản bị cắt chạy tay; nếu không có chuỗi dài nào trong tuần thì ca chưa được kiểm thật",
+      "video_start_s": 552.4,
+      "video_end_s": 585.6
+    },
+    {
+      "tc": "TC_FUP_013",
+      "name": "Tải 20 họp/lần, cuộn tải thêm tới đủ '총 N건'",
+      "status": "FAIL",
+      "total": 32,
+      "row_counts_by_scroll": [
+        10,
+        20,
+        30,
+        32,
+        32
+      ],
+      "api_calls_initial": [
+        "/api/notifications/summary",
+        "/api/auth/login",
+        "/api/notifications/stream",
+        "/api/meeting-follow-ups/authors?from=2026-11-23&to=2026-11-29&page=0&size=100",
+        "/api/meeting-follow-ups/summary?from=2026-11-23&to=2026-11-29",
+        "/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=0&size=10"
+      ],
+      "api_calls_after": [
+        "/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=1&size=10",
+        "/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=2&size=10",
+        "/api/meeting-follow-ups?from=2026-11-23&to=2026-11-29&page=3&size=10"
+      ],
+      "note": "Giữ trạng thái mở rộng/vị trí cuộn và việc 'không gọi API thừa' cần trace/network — chạy tay. Nếu first != 20, xem api_calls để biết page size thật (spec: 20)",
+      "video_start_s": 585.6,
+      "video_end_s": 642.2
+    },
+    {
+      "tc": "TC_FUP_014",
+      "name": "Click dòng họp -> màn chi tiết biên bản IWS; Back về lại",
+      "status": "PASS",
+      "url_changed": true,
+      "back_to_followup": true,
+      "from_url": "https://d36zje9iki0bfb.cloudfront.net/follow-up",
+      "note": "'Không sửa biên bản trực tiếp ở màn này' và quyền IWS xem ảnh C014_01 — chạy tay",
+      "video_start_s": 642.2,
+      "video_end_s": 708.1
+    },
+    {
+      "tc": "TC_FUP_015",
+      "name": "Click icon biên bản -> side modal xem trước, không chuyển trang",
+      "status": "PASS",
+      "url_unchanged": true,
+      "modal_text_len": 146,
+      "modal_text": "회의록 미리보기 | 회의명 | meeting minutes | 회의일시 | 26.11.27 | 작성자 | hien(한성ERP프로젝트) | 참석자 | hien(한성ERP프로젝트) | 회의록 내용 | 1. 주요 논의사항 | new test | 2. 후속조치 | 닫기",
+      "note": "Xem ảnh C015_01 đối chiếu nội dung xem trước với biên bản gốc",
+      "video_start_s": 708.1,
+      "video_end_s": 743.0
+    },
+    {
+      "tc": "TC_FUP_016",
+      "name": "Click dòng con (loại việc của tôi) -> chi tiết TMS đúng task",
+      "status": "PASS",
+      "task": "MY TASK - MEETING MINUTES",
+      "url_changed": true,
+      "url_after": "/follow-up?task=2253",
+      "new_text": "업무 상세 | 업무 상세를 확인하고 수정합니다. | 내 업무 | 담당자 | 미지정 | 시작일 | 기한 | 실제 완료일 | 진행률 | 0/1 완료(0%) | 해야 할 일 | 설명 | sub- meeting minutes | 해야 할 일 | 첨부파일(최대 500MB) | 공개 범위 | 전체",
+      "note": "Chỉ kiểm 1 dòng con. Dòng con 협업 업무, task con, quyền sửa/chỉ xem trong chi tiết chạy tay",
+      "video_start_s": 743.0,
+      "video_end_s": 794.8
+    },
+    {
+      "tc": "TC_FUP_024",
+      "name": "Màn không có nút sửa/xóa (bước 1)",
+      "status": "PASS",
+      "edit_delete_buttons": [],
+      "note": "Bước 2-3 (xóa task ở TMS / biên bản ở IWS rồi tra cứu lại) ghi dữ liệu — chạy tay",
+      "video_start_s": 794.8,
+      "video_end_s": 828.0
+    },
+    {
+      "tc": "TC_FUP_025",
+      "name": "Thẻ tóm tắt khớp danh sách (suy luận từ cột Expected)",
+      "status": "PASS",
+      "cards": {
+        "참여 회의": 32,
+        "후속조치 업무": 6,
+        "진행중": 0,
+        "지연": 0,
+        "완료": 1
+      },
+      "total": 32,
+      "followup_sum_in_table": 4,
+      "all_rows_loaded": false,
+      "checks": {
+        "참여 회의 == 총 N건": true,
+        "진행중+지연+완료 ≤ 후속조치 업무": true
+      },
+      "note": "Định nghĩa thẻ chưa có trong spec (sheet note) — FAIL cần hỏi PM trước khi báo lỗi. Nếu chưa tải hết dòng (cuộn vô hạn) thì bỏ kiểm tổng 후속조치",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_017",
+      "name": "Đăng ký việc sau họp",
+      "status": "SKIP",
+      "note": "tạo việc TMS thật — chạy tay",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_018",
+      "name": "Hủy đăng ký việc sau họp",
+      "status": "SKIP",
+      "note": "phụ thuộc 017",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_019",
+      "name": "Đổi trạng thái ngay trên danh sách",
+      "status": "SKIP",
+      "note": "ghi dữ liệu + cần 2 vai trò",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_020",
+      "name": "Quyền xem cuộc họp và việc sau họp",
+      "status": "SKIP",
+      "note": "cần dữ liệu quyền riêng; chờ confirm 'N건' có tính Z",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_021",
+      "name": "Phạm vi xem — user thường",
+      "status": "SKIP",
+      "note": "bước 3 trong sheet còn '???'",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_022",
+      "name": "Phạm vi xem — Admin",
+      "status": "SKIP",
+      "note": "chờ trang Phân quyền (Q&A #29)",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    },
+    {
+      "tc": "TC_FUP_023",
+      "name": "Phạm vi xem — System Admin",
+      "status": "SKIP",
+      "note": "chờ trang Phân quyền (Q&A #29); cần tài khoản riêng",
+      "video_start_s": 828.0,
+      "video_end_s": 861.2
+    }
+  ]
+}

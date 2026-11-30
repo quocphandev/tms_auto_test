@@ -1,0 +1,63 @@
+{
+ "slot": "manual",
+ "started": "2026-11-29T12:56:36",
+ "jobs": [
+  {
+   "name": "HSERP-1140",
+   "script": "screens/HSERP-1140/test_hserp1140.py",
+   "started": "2026-11-29T12:56:38",
+   "status": "DONE",
+   "counts": {
+    "BLOCKED": 4,
+    "PASS": 1,
+    "SKIP": 6
+   },
+   "fails": [],
+   "blocked": [
+    "002",
+    "003",
+    "008",
+    "009"
+   ],
+   "results_file": "screens\\HSERP-1140\\evidence\\runs\\2026-11-29_1456_auto\\data\\results.json",
+   "note": "",
+   "partial": false,
+   "log": "job_HSERP-1140.log",
+   "exit_code": 1,
+   "ended": "2026-11-29T12:58:13",
+   "minutes": 1.6,
+   "cases": {
+    "002": "BLOCKED",
+    "003": "BLOCKED",
+    "008": "BLOCKED",
+    "009": "BLOCKED",
+    "010": "PASS",
+    "001": "SKIP",
+    "004": "SKIP",
+    "005": "SKIP",
+    "006": "SKIP",
+    "007": "SKIP",
+    "011": "SKIP"
+   },
+   "ai_tokens": {
+    "in": 34307,
+    "out": 3631
+   },
+   "plan_status": "XONG",
+   "report": {
+    "ok": true,
+    "ai": true,
+    "html": "screens\\HSERP-1140\\evidence\\runs\\2026-11-29_1456_auto\\report\\report.html",
+    "usage": {
+     "in": 34307,
+     "out": 3631,
+     "cache_read": 88201,
+     "cost": 0.1823461
+    },
+    "turns": 4,
+    "note": "",
+    "skipped": false
+   }
+  }
+ ]
+}
