@@ -18,7 +18,7 @@ Bạn đang chạy ngầm trong batch TMS QA (`claude -p`, không có người t
 
 ## Cách xử lý ca chưa rõ (KHÔNG hỏi người dùng)
 Chế độ này **không hỏi Slack** và **không ghi `questions.json`**. Với mỗi ca có `unclear: true` (hoặc bạn thấy Expected mơ hồ):
-1. Nếu Jira đọc được: đọc mô tả **và toàn bộ comment** của ticket (quy tắc PM chốt thường nằm trong comment); nếu Figma đọc được: đối chiếu đúng màn của ticket (kiểm tra node trước khi dùng; hết lượt gọi thì thôi). Chỉ dùng tool MCP **đọc**; tuyệt đối không tạo/sửa/comment Jira.
+1. Nếu Jira đọc được: đọc mô tả **và toàn bộ comment** của ticket (quy tắc PM chốt thường nằm trong comment). **Link Figma:** có link ở mục "Thông số" thì dùng nó; **không có (config không cung cấp) thì tự lấy từ chính ticket Jira** (mô tả, comment, mục link/remote link). Nếu Figma đọc được: kiểm tra node có ĐÚNG màn của ticket trước khi dùng (đã từng nhận node của màn khác), hết lượt gọi thì thôi; không tìm thấy link Figma ở đâu cả thì ghi "chưa đối chiếu Figma". Chỉ dùng tool MCP **đọc**; tuyệt đối không tạo/sửa/comment Jira.
 2. Thứ tự tiêu chí: comment PM đã chốt > `Expected Result` trong Sheet > mô tả Jira > Figma. Ghi nguồn đã dùng vào `basis` của ca trong `gen/cases.json`.
 3. Đã đủ tiêu chí → viết ca như bình thường. Vẫn không đủ (Jira/Figma không dùng được, hoặc không giải quyết được) → đặt `"status": "skip"` kèm `"reason"` ngắn bằng tiếng Việt nêu rõ thiếu gì. **Không đoán, không sửa kỳ vọng cho khớp kết quả.**
 4. Ca cần ghi dữ liệu/đổi cài đặt dùng chung → `"status": "manual"` kèm lý do (không hỏi).

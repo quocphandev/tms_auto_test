@@ -40,10 +40,9 @@ TMS_QA_Playwright/
 │  └─ runs/                     Tóm tắt từng lượt batch (LATEST.md = mới nhất)
 │
 ├─ docs/                        Tài liệu
-│  ├─ HUONG_DAN_TMS.md, CAU_TRUC_THU_MUC.md, QUY_TRINH_BATCH.md, HUONG_DAN_CONG_CU_MOI.md, Slack_App_Setup.md
+│  ├─ HUONG_DAN.md, CAU_TRUC_THU_MUC.md, QUY_TRINH_BATCH.md, CAI_DAT_KET_NOI.md
 │  └─ requirements/             Yêu cầu nghiệp vụ (vd HSERP-1685 autosave)
 │
-├─ _archive/                    Bản cũ của script (trước đây là e2e/_backup)
 └─ .claude/                     Lệnh /tms-qa-test, /tms-batch-status, /tms-new-ticket, /tms-triage, /tms-cleanup; agent tms-script-writer; skill translate-kr-vi
 ```
 

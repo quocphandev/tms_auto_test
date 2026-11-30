@@ -240,9 +240,15 @@ def start(ticket: str, tab: str, gc: dict, on_question=None, known: set | None =
         _sys.path.insert(0, os.path.join(ROOT, "common"))
         import tms_config
         pc = tms_config.load()
-        jira_url, figma = tms_config.ticket_url(ticket, pc), (pc["figma_url"] or pc["figma_file_key"])
+        jira_url = tms_config.ticket_url(ticket, pc)
+        if pc["figma_url"]:  # config có link Figma của màn -> dùng
+            figma = f"{pc['figma_url']} (link do cấu hình cung cấp; vẫn kiểm tra node có đúng màn của ticket không)"
+        else:  # config KHÔNG có link Figma -> Claude tự lấy từ Jira của ticket (như /tms-qa-test)
+            figma = (f"CHƯA cấu hình link Figma -> tự lấy link Figma trong mô tả và comment của {jira_url} (Jira). "
+                     + (f"File Figma của dự án là `{pc['figma_file_key']}` (chỉ để đối chiếu: link lấy từ Jira phải thuộc file này và trỏ đúng màn của ticket). " if pc["figma_file_key"] else "")
+                     + "Jira không có link Figma thì ghi \"chưa đối chiếu Figma\" vào `basis` của ca, không suy đoán thiết kế.")
     except Exception:  # noqa: BLE001
-        jira_url, figma = "", ""
+        jira_url, figma = "", "CHƯA cấu hình link Figma -> tự lấy link Figma trong mô tả và comment Jira của ticket."
     mc = gc.get("mcp") or {}
     st = mcp_status(gc) if mc.get("enabled") else {"jira": False, "figma": False, "note": "MCP tắt"}
     mcp_note = ("Jira (MCP) dùng được" if st["jira"] else "Jira (MCP) KHÔNG dùng được") + "; " + ("Figma (MCP) dùng được" if st["figma"] else "Figma (MCP) KHÔNG dùng được")

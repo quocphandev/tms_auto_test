@@ -263,3 +263,26 @@ def test_khong_dung_script_khi_khong_co_ca_chay_thu_dat(monkeypatch, tmp_path, n
     st = {"status": "CHƯA CHẠY", "cases": {}, "gen": {}}
     skip_row = run_batch.handle_gen({"gen": {"enabled": True, "auto_approve": True}}, {"ticket": t, "tab": "T"}, st, nt, None, {"left": 1, "svc": None}, {t: st})
     assert skip_row is True and st["status"] == "LỖI SINH SCRIPT"
+
+
+def _prompt_for(monkeypatch, tmp_path, figma_url):
+    """Dựng prompt sinh script (không gọi Claude) với FIGMA_URL cho trước; trả về prompt."""
+    captured = {}
+    monkeypatch.setattr(script_gen, "_call", lambda ticket, prompt, gc, session, oq, known, dl: captured.setdefault("p", prompt) and {"ok": True})
+    monkeypatch.setattr(script_gen, "mcp_status", lambda gc: {"jira": True, "figma": True, "jira_prefix": "", "figma_prefix": "", "note": ""})
+    sys.path.insert(0, os.path.join(ROOT, "common"))
+    import tms_config
+    real = tms_config.load
+    monkeypatch.setattr(tms_config, "load", lambda *a, **k: {**real(), "figma_url": figma_url})
+    script_gen.start("HSERP-1128", "HSERP- 1128 (011)", {"mcp": {"enabled": True}})
+    return captured["p"]
+
+
+def test_prompt_khong_co_link_figma_thi_bao_claude_lay_tu_jira(monkeypatch, tmp_path):
+    p = _prompt_for(monkeypatch, tmp_path, "")
+    assert "CHƯA cấu hình link Figma" in p and "tự lấy link Figma" in p and "specom-inc-vn.atlassian.net/browse/HSERP-1128" in p
+
+
+def test_prompt_co_link_figma_thi_dung_link_cua_config(monkeypatch, tmp_path):
+    p = _prompt_for(monkeypatch, tmp_path, "https://www.figma.com/design/ABC/x?node-id=1-2")
+    assert "https://www.figma.com/design/ABC/x?node-id=1-2" in p and "CHƯA cấu hình link Figma" not in p

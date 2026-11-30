@@ -1,6 +1,6 @@
 # TMS/IWS QA — Playwright
 
-QA tự động cho web TMS/IWS (HSEP, môi trường Test). Quy tắc bắt buộc: `CLAUDE.md`. Hướng dẫn đầy đủ: `docs/HUONG_DAN_TMS.md`.
+QA tự động cho web TMS/IWS (HSEP, môi trường Test). Quy tắc bắt buộc: `CLAUDE.md`. Hướng dẫn đầy đủ: `docs/HUONG_DAN.md`.
 
 ## Mã màn ↔ tên màn
 
@@ -24,9 +24,11 @@ Batch (theo lịch 18:00 / 04:00, hoặc chạy tay từ thư mục gốc):
 
 ## Tài liệu
 
-- `docs/HUONG_DAN_TMS.md` — hướng dẫn đầy đủ
+- `docs/HUONG_DAN.md` — hướng dẫn đầy đủ: A) người mới (cài đặt, chạy thử, batch, Slack, sự cố) · B) test tay một ticket · C) tham chiếu lệnh slash/agent/file
+- `docs/QUY_TRINH_BATCH.md` — quy trình batch (đọc mục "Cập nhật 30/11/2026" đầu tiên)
 - `docs/CAU_TRUC_THU_MUC.md` — sơ đồ thư mục, quy ước lưu bằng chứng
-- `docs/QUY_TRINH_BATCH.md` — quy trình batch
-- `docs/HUONG_DAN_CONG_CU_MOI.md` — lệnh slash, agent, hỏi-đáp Slack, đưa lên Drive/Sheet (cách dùng + giải thích file)
+- `docs/CAI_DAT_KET_NOI.md` — cài Slack App và Google OAuth (Drive/Sheet)
 - `batch/README.md` — chi tiết batch và Slack
 - `docs/requirements/` — yêu cầu nghiệp vụ
+
+Lệnh chạy tay: `/tms-qa-run` (chạy 1 ca/cả màn, bằng chứng theo ca) → `/tms-publish` (Drive + Sheet).

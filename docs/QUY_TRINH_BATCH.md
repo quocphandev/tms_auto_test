@@ -234,7 +234,7 @@ HSERP- 1128 (011)    # [batch] XONG 25/25 · 2026-11-29 18:20 · PASS 15 FAIL 2 
 - Không sửa tay phần `# [batch] …`.
 - Muốn chạy theo kiểu cũ (các job bật trong `config.json`, bỏ qua file kế hoạch): thêm `--no-plan`, hoặc đặt `"plan": {"enabled": false}`.
 - "Chạy tiếp từng ca" cần script hỗ trợ `--list-cases` và ghi `progress.json` (hiện có ở HSERP-1128). Script chưa hỗ trợ thì khi dở dang batch chạy lại cả màn.
-- Nhật ký các lượt: `batch/runs/NHAT_KY.csv`. File Excel cũ được lưu ở `_archive/KE_HOACH_CHAY.xlsx.legacy`.
+- Nhật ký các lượt: `batch/runs/NHAT_KY.csv`. (File Excel cũ đã bỏ; xem lịch sử git nếu cần.)
 
 Lệnh liên quan (từ thư mục gốc dự án):
 ```powershell
@@ -480,7 +480,7 @@ QA_DRIVE_FOLDER_URL=<link thư mục Drive đích>
 # GOOGLE_OAUTH_CLIENT_FILE=
 # GOOGLE_TOKEN_FILE=
 ```
-Batch đăng nhập Google bằng **OAuth với chính tài khoản của bạn** (project Google Cloud `tms-qa-batch`, OAuth client loại *Desktop app*, Audience *Internal*), vì tổ chức chặn tạo key service account. Đặt file client ở `%USERPROFILE%\.tms_qa\oauth-client.json` (ngoài OneDrive), đăng nhập **một lần**: `python batch/google_login.py`, rồi kiểm tra chỉ đọc: `python batch/google_login.py --check`. Không cần share Sheet/Drive cho ai; mọi thay đổi trên Sheet/Drive hiện là do bạn thực hiện. Thư mục Drive đích phải là thư mục bạn được thêm file. Thu hồi: myaccount.google.com/permissions → *TMS QA Batch*, rồi xoá file token. Hướng dẫn tạo từng bước trên Google Cloud: `docs/Google_Cloud_OAuth_Setup.md`. Thiếu cấu hình thì batch chỉ nhắn 1 tin báo rồi bỏ qua bước này; lỗi khi upload/ghi chỉ báo tên lỗi hoặc lý do cấu hình (không đưa chi tiết có thể nhạy cảm).
+Batch đăng nhập Google bằng **OAuth với chính tài khoản của bạn** (project Google Cloud `tms-qa-batch`, OAuth client loại *Desktop app*, Audience *Internal*), vì tổ chức chặn tạo key service account. Đặt file client ở `%USERPROFILE%\.tms_qa\oauth-client.json` (ngoài OneDrive), đăng nhập **một lần**: `python batch/google_login.py`, rồi kiểm tra chỉ đọc: `python batch/google_login.py --check`. Không cần share Sheet/Drive cho ai; mọi thay đổi trên Sheet/Drive hiện là do bạn thực hiện. Thư mục Drive đích phải là thư mục bạn được thêm file. Thu hồi: myaccount.google.com/permissions → *TMS QA Batch*, rồi xoá file token. Hướng dẫn tạo từng bước trên Google Cloud: `docs/CAI_DAT_KET_NOI.md`. Thiếu cấu hình thì batch chỉ nhắn 1 tin báo rồi bỏ qua bước này; lỗi khi upload/ghi chỉ báo tên lỗi hoặc lý do cấu hình (không đưa chi tiết có thể nhạy cảm).
 Mỗi kết quả chỉ hỏi **một lần** (theo chữ ký kết quả); trạng thái lưu ở `batch/publish_state.json` (không đưa lên git). Việc upload chạy ở lần batch kế tiếp đọc được câu trả lời `y`.
 Xem thử không gọi Google/Slack: `python batch/publish_evidence.py --ticket HSERP-1128 --dry-run`.
 

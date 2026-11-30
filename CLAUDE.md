@@ -13,7 +13,7 @@ Dự án QA cho web **TMS/IWS (HSEP TMS IWS, môi trường Test)** — tách ra
 | Google Sheet test case | `18nQRCi0QJ5lbn4iOPlX7VbYUbhkdWKI_64dWTpxqjLc` (mặc định của `/tms-qa-test` và batch; file `TMS_TESTCASE_HOANG HIEN`, mỗi ticket 1 tab). Header là dòng chứa `Test case ID` (tab 1128: dòng 7; tab 1137: dòng 6); cột: No · Category · Test case ID · Test Scenario · Step · Expected Result · Role · Round 1 · Round 2 · Actual Result · Evidence · Note · Executed date · TYPE |
 | Tiền tố dữ liệu test | `[QA-AI]` |
 
-Hướng dẫn đầy đủ: **`HUONG_DAN_TMS.md`**. Lệnh chạy theo ticket: **`/tms-qa-test`** (`.claude/commands/tms-qa-test.md`).
+Hướng dẫn đầy đủ: **`docs/HUONG_DAN.md`**. Lệnh chạy theo ticket: **`/tms-qa-test`** (`.claude/commands/tms-qa-test.md`).
 **Cấu hình URL/ID (Jira, Figma, Sheet, Drive, tài khoản mặc định…) để trong `.env`** (khoá xem `.env.example`; đọc bằng `common/tms_config.py`, thiếu khoá thì dùng giá trị mặc định ở bảng trên). Chạy tay có bằng chứng theo ca: **`/tms-qa-run`** → đưa lên Drive + ghi Sheet: **`/tms-publish`**.
 
 ## Cấu trúc
@@ -36,8 +36,7 @@ batch/runs/                tóm tắt từng lượt batch (summary.md, LATEST.m
 batch/slack_conflicts.py   hỏi theo từng ca khi ca không tự chạy được (trả lời `b` = bỏ qua, `d` = dừng, khác = thông tin)
 batch/publish_sheet.py     skill /tms-publish: Drive `<Tên màn>/<Test case ID>/…` + ghi Sheet (Role, Round trống kế tiếp, Actual Result, Evidence link từng file, Note, Executed date, TYPE); xem trước rồi mới `--apply`
 batch/publish_evidence.py  hỏi `y`/`n` rồi đưa bằng chứng lên Drive + cập nhật Sheet; batch/report_server.py = link báo cáo bấm được trong Slack
-docs/                      HUONG_DAN_TMS.md, CAU_TRUC_THU_MUC.md, QUY_TRINH_BATCH.md (đọc trước khi làm việc với batch), Slack_App_Setup.md, Google_Cloud_OAuth_Setup.md (OAuth Google cho batch), requirements/ (HSERP-1685 autosave)
-_archive/                  bản cũ của script (trước đây e2e/_backup)
+docs/                      HUONG_DAN.md (người mới + test tay + tham chiếu công cụ), QUY_TRINH_BATCH.md (đọc trước khi làm việc với batch), CAU_TRUC_THU_MUC.md, CAI_DAT_KET_NOI.md (Slack App + OAuth Google), requirements/ (HSERP-1685 autosave)
 .claude/commands/          /tms-qa-test (chạy theo ticket), /tms-qa-run (chạy 1 ca/cả màn, bằng chứng theo ca), /tms-publish (Drive + Sheet), /tms-batch-status (xem tình trạng batch), /tms-new-ticket (dựng khung ticket mới), /tms-triage (điều tra ca FAIL, soạn nháp Jira), /tms-cleanup (dọn dữ liệu [QA-AI])
 .claude/agents/            tms-script-writer (agent viết/sửa script Playwright từ testcases.json theo quy ước ba trạng thái + hợp đồng batch)
 .claude/skills/            translate-kr-vi (song ngữ Hàn–Việt cho báo cáo)

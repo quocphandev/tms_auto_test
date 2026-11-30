@@ -12,3 +12,8 @@ batch/.lock
 batch/plan_state.json
 batch/conflicts_state.json
 batch/publish_state.json
+
+# dữ liệu sinh ra khi chạy batch (không đưa lên git)
+batch/runs/
+batch/publish_progress.json
+batch/*.bak*
