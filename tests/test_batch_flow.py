@@ -286,3 +286,88 @@ def test_prompt_khong_co_link_figma_thi_bao_claude_lay_tu_jira(monkeypatch, tmp_
 def test_prompt_co_link_figma_thi_dung_link_cua_config(monkeypatch, tmp_path):
     p = _prompt_for(monkeypatch, tmp_path, "https://www.figma.com/design/ABC/x?node-id=1-2")
     assert "https://www.figma.com/design/ABC/x?node-id=1-2" in p and "CHƯA cấu hình link Figma" not in p
+
+
+# ---------------- chạy lại mỗi lượt
+
+def test_should_rerun():
+    done, partial, fresh = {"status": "XONG", "window": "w1"}, {"status": "CHẠY DỞ"}, {"status": "CHƯA CHẠY"}
+    on, off = {"plan": {"rerun_each_run": True}}, {"plan": {"rerun_each_run": False}}
+    r_once, r_loop = {"repeat": "none"}, {"repeat": "window"}
+    assert run_batch.should_rerun(on, r_once, done, "w1")            # mỗi lượt: màn XONG chạy lại kể cả cùng khung giờ
+    assert not run_batch.should_rerun(on, r_once, partial, "w1")     # chạy dở vì bị ngắt: chạy tiếp, không làm lại
+    assert not run_batch.should_rerun(on, r_once, fresh, "w1")
+    assert not run_batch.should_rerun(off, r_once, done, "w2")       # tắt: màn XONG bỏ qua
+    assert run_batch.should_rerun(off, r_loop, done, "w2")           # `| lặp`: chạy lại khi sang khung giờ khác
+    assert not run_batch.should_rerun(off, r_loop, done, "w1")       # ...nhưng không lặp trong cùng khung giờ
+
+
+# ---------------- tự quét tab Google Sheet
+
+import plan as planmod  # noqa: E402
+
+
+def _plan_file(tmp_path, text):
+    p = tmp_path / "KE_HOACH_CHAY.txt"
+    p.write_text(text, encoding="utf-8")
+    return str(p)
+
+
+PLAN_TXT = """# KẾ HOẠCH — hướng dẫn: gõ ! đầu dòng, vd  ! HSERP- 1128 (011)  (chạy lại một lần).
+# Tùy chọn sau dấu |:   HSERP- 1137 (020) | ca=001,006 | lặp
+
+HSERP- 1140 (023)    # [batch] XONG 5/5 · PASS 5
+# HSERP- 1120 (003)
+#HSERP- 1133 (016)
+! HSERP- 1132 (015) | acc=TRANG
+"""
+
+
+def test_commented_tabs_chi_nhan_dong_tat_that(tmp_path):
+    c = planmod.commented_tabs(_plan_file(tmp_path, PLAN_TXT))
+    assert c == {"hserp- 1120 (003)", "hserp- 1133 (016)"}  # câu hướng dẫn nhắc tên tab giữa câu KHÔNG tính; dòng đang bật không tính
+
+
+def test_scan_new_tabs(tmp_path):
+    path = _plan_file(tmp_path, PLAN_TXT)
+    rows, _ = planmod.read_plan_txt(path)
+    tabs = ["스토리 색인", "GNB", "Common", "HSERP- 1140 (023)", "HSERP- 1132 (015)", "HSERP- 1120 (003)", "HSERP- 1133 (016)",
+            "HSERP- 1150 (031)", "HSERP- 1151 (032)", "HSERP- 1140 (024)"]
+    new, later, dup = planmod.scan_new_tabs(tabs, rows, planmod.commented_tabs(path))
+    assert new == ["HSERP- 1150 (031)", "HSERP- 1151 (032)"]  # tab đang bật / đã tắt bằng # / không phải tab ticket đều không thêm
+    assert dup == ["HSERP- 1140 (024)"]                          # trùng số ticket 1140 với màn đã có
+    new2, later2, _ = planmod.scan_new_tabs(tabs, rows, planmod.commented_tabs(path), max_new=1)
+    assert new2 == ["HSERP- 1150 (031)"] and later2 == ["HSERP- 1151 (032)"]
+    assert planmod.scan_new_tabs(tabs, rows, planmod.commented_tabs(path), exclude=["1151"])[0] == ["HSERP- 1150 (031)"]
+
+
+def test_append_tabs_chi_them_cuoi_file(tmp_path):
+    path = _plan_file(tmp_path, PLAN_TXT.rstrip("\n"))  # file không có xuống dòng cuối
+    ok, _ = planmod.append_tabs(path, ["HSERP- 1150 (031)"], "2026-11-30")
+    assert ok
+    text = open(path, encoding="utf-8").read()
+    assert text.startswith(PLAN_TXT.rstrip("\n")) and text.rstrip().endswith("HSERP- 1150 (031)    # [batch] MỚI từ Sheet 2026-11-30")
+    rows, _ = planmod.read_plan_txt(path)
+    assert "HSERP- 1150 (031)" in [r["tab"] for r in rows]  # dòng mới đọc lại được như dòng bình thường
+    # lần quét sau: tab này đã có trong kế hoạch -> không thêm lại
+    assert planmod.scan_new_tabs(["HSERP- 1150 (031)"], rows, planmod.commented_tabs(path))[0] == []
+
+
+def test_scan_sheet_them_tab_moi_va_bao_slack(monkeypatch, tmp_path, nt):
+    path = _plan_file(tmp_path, PLAN_TXT)
+    rows, _ = planmod.read_plan_txt(path)
+    monkeypatch.setattr(run_batch.sheet_sync, "service", lambda: object())
+    monkeypatch.setattr(run_batch.sheet_sync, "list_tabs", lambda svc=None: ["GNB", "HSERP- 1140 (023)", "HSERP- 1150 (031)"])
+    n = run_batch.scan_sheet({"scan": {"enabled": True}}, nt, path, rows, {"svc": None})
+    assert n == 1 and "HSERP- 1150 (031)" in open(path, encoding="utf-8").read()
+    assert "Quét Google Sheet" in texts(nt) and "HSERP- 1150 (031)" in texts(nt)
+    assert run_batch.scan_sheet({"scan": {"enabled": False}}, nt, path, rows, {"svc": None}) == 0
+
+
+def test_scan_sheet_loi_google_khong_lam_hong_batch(monkeypatch, tmp_path, nt):
+    path = _plan_file(tmp_path, PLAN_TXT)
+    rows, _ = planmod.read_plan_txt(path)
+    monkeypatch.setattr(run_batch.sheet_sync, "service", lambda: (_ for _ in ()).throw(RuntimeError("thiếu QA_SHEET_URL")))
+    assert run_batch.scan_sheet({"scan": {"enabled": True}}, nt, path, rows, {"svc": None}) == 0
+    assert any("không quét được" in i for i in nt.state["issues"])
+    assert open(path, encoding="utf-8").read() == PLAN_TXT  # không đụng file kế hoạch

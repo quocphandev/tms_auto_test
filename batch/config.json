@@ -14,7 +14,9 @@
   },
   "plan": {
     "enabled": true,
-    "file": "batch/KE_HOACH_CHAY.txt"
+    "file": "batch/KE_HOACH_CHAY.txt",
+    "rerun_each_run": true,
+    "_ghi_chu": "rerun_each_run=true: mỗi lượt batch chạy lại TẤT CẢ màn đã XONG từ đầu (màn chạy dở vì bị ngắt vẫn chạy tiếp). false: màn XONG thì bỏ qua (chỉ chạy lại khi có `!` hoặc `| lặp`)."
   },
   "tokens": {
     "monthly_budget": null,
@@ -110,5 +112,13 @@
   "conflicts": {
     "ask_blocked": false,
     "_ghi_chu": "true = hỏi từng ca BLOCKED qua Slack như cũ (t/b/d)."
+  },
+  "scan": {
+    "_ghi_chu": "Tự quét tab của Google Sheet: tab HSERP-<số> mới (chưa có trong KE_HOACH_CHAY.txt và chưa bị tắt bằng #) được thêm vào cuối file kế hoạch; sync_existing = đọc lại Sheet cho màn đã có script và báo khi testcase đổi. enabled=false để chỉ chạy các dòng ghi tay.",
+    "enabled": true,
+    "pattern": "HSERP\\s*-\\s*\\d+",
+    "exclude": [],
+    "max_new_per_run": 5,
+    "sync_existing": true
   }
 }

@@ -7,6 +7,10 @@ Tài liệu liên quan: `docs/CAU_TRUC_THU_MUC.md` (sơ đồ thư mục), `batc
 
 ## ⭐ Cập nhật 30/11/2026 — batch tự quyết hơn, ít hỏi hơn (ghi đè các mục 4C, 8.1, 8.3 nếu mâu thuẫn)
 
+**Chạy lại mỗi lượt (`config.json` → `plan.rerun_each_run`, bật mặc định):** mỗi lượt batch chạy lại **từ đầu tất cả màn đã `XONG`** ở lượt trước (màn `CHẠY DỞ` vì bị ngắt vẫn chạy tiếp các ca còn thiếu). Tắt (`false`) thì màn `XONG` được bỏ qua, chỉ chạy lại khi có `!` hoặc `| lặp`. Lưu ý Sheet: mỗi lượt chạy lại mà bạn trả lời `y` sẽ ghi thêm một cột Round (Round 1 → 2 → 3…) cho ca có kết quả giống lần trước (không upload lại), nên Round có thể hết cột; chỉ trả lời `y` khi thật sự muốn ghi.
+
+**Tự quét Google Sheet (`config.json` → `scan`, bật mặc định):** đầu mỗi lượt batch đọc danh sách tab của Sheet (chỉ đọc). Tab có tên dạng `HSERP- <số> (<mã>)` mà **chưa có** trong `KE_HOACH_CHAY.txt` và **chưa bị tắt bằng `#`** sẽ được **tự thêm vào cuối file kế hoạch** (kèm chú thích `# [batch] MỚI từ Sheet <ngày>`) và chạy luôn trong lượt đó; tab chưa có script thì vào luồng sinh script bên dưới (mỗi lượt sinh tối đa `gen.max_screens_per_run` màn). Tối đa `scan.max_new_per_run` (5) tab mới mỗi lượt, phần còn lại để lượt sau. Tab không phải ticket (GNB, SNB, Common, 스토리 색인…) và tab trùng số ticket với màn đã có thì bỏ qua. **Muốn một màn không bao giờ chạy: thêm `#` đầu dòng (đừng xoá dòng).** Màn đã có script cũng được đọc lại Sheet mỗi lượt (`scan.sync_existing`, không tốn token); testcase đổi thì Slack báo, script không tự sửa. Xem thử không ghi: `python batch/run_batch.py --scan-tabs`. Lượt chạy có `--only` không tự thêm tab. Tắt cả hai: `scan.enabled=false` (chỉ chạy các dòng ghi tay).
+
 Luồng cho mỗi màn trong `KE_HOACH_CHAY.txt`:
 
 1. **Đọc Sheet** (`sheet_sync.py`, không tốn token) → `testcases.json`; ca nào Expected rỗng / Note có "confirm, cần xác nhận, ???" thì gắn cờ `unclear`.

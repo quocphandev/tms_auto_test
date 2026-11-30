@@ -1233,6 +1233,54 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
     return True
 
 
+def sheet_svc(gctx: dict):
+    """(dịch vụ Sheets, ID Sheet) dùng chung trong lượt batch; dựng một lần."""
+    if gctx.get("svc") is None:
+        gctx["svc"] = sheet_sync.service()
+    return gctx["svc"]
+
+
+def scan_sheet(cfg: dict, nt, plan_path: str, rows: list, gctx: dict) -> int:
+    """Tự quét danh sách tab của Google Sheet; tab mới (chưa có và chưa bị tắt bằng # trong KE_HOACH_CHAY.txt) được THÊM vào cuối file kế hoạch.
+    Trả về số tab đã thêm. Lỗi (Sheet/Google) không làm hỏng batch: ghi vào mục "vấn đề" của tin Slack."""
+    sc = cfg.get("scan", {})
+    if not sc.get("enabled", False):
+        return 0
+    try:
+        tabs = sheet_sync.list_tabs(sheet_svc(gctx))
+    except Exception as e:  # noqa: BLE001
+        nt.issue(f"không quét được danh sách tab Sheet ({str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__})")
+        return 0
+    new, later, dup = planmod.scan_new_tabs(tabs, rows, planmod.commented_tabs(plan_path), sc.get("pattern", r"HSERP\s*-\s*\d+"),
+                                            sc.get("exclude", []), int(sc.get("max_new_per_run", 5)))
+    if not (new or later or dup):
+        return 0
+    ok, why = planmod.append_tabs(plan_path, new, f"{datetime.now():%Y-%m-%d}")
+    if not ok:
+        nt.issue(f"quét Sheet thấy {len(new)} tab mới nhưng không ghi được vào file kế hoạch ({why})")
+        return 0
+    parts = []
+    if new:
+        parts.append(f"đã thêm {len(new)} tab mới vào KE_HOACH_CHAY.txt: " + " · ".join(new))
+    if later:
+        parts.append(f"{len(later)} tab nữa để lượt sau (giới hạn {sc.get('max_new_per_run', 5)}/lượt): " + " · ".join(later[:6]))
+    if dup:
+        parts.append(f"bỏ qua {len(dup)} tab trùng số ticket với màn đã có: " + " · ".join(dup[:6]))
+    nt.say("🔎 *Quét Google Sheet:* " + "; ".join(parts) + ". Muốn tắt một màn: thêm `#` đầu dòng trong file kế hoạch.")
+    return len(new)
+
+
+def should_rerun(cfg: dict, r: dict, st: dict, window_id: str) -> bool:
+    """Màn đã XONG ở lượt trước có phải chạy lại từ đầu không.
+    - `plan.rerun_each_run=true` (mặc định): MỖI lượt batch chạy lại mọi màn đã XONG (màn CHẠY DỞ vì bị ngắt vẫn chạy tiếp, không làm lại).
+    - Dòng có `| lặp`: chạy lại mỗi khung giờ (window_id đổi)."""
+    if st.get("status") != "XONG":
+        return False
+    if cfg.get("plan", {}).get("rerun_each_run", False):
+        return True
+    return r.get("repeat") == "window" and st.get("window") != window_id
+
+
 def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt: Notifier, window_id: str, plan_path: str):
     """Đọc file kế hoạch (TXT); mỗi dòng: CHƯA CHẠY -> chạy hết; CHẠY DỞ -> chạy tiếp các ca còn thiếu; XONG -> bỏ qua; `!` đầu dòng -> chạy lại một lần.
     Trả về (kết quả các job đã chạy, tổng quan toàn bộ dòng kế hoạch)."""
@@ -1241,6 +1289,9 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
         log("Kế hoạch: " + err)
         nt.say(f"⚠️ Batch ({nt.slot}) không đọc được file kế hoạch: {err}. Lượt này không chạy gì.", footer=True)
         return [], []
+    gctx = {"left": int(cfg.get("gen", {}).get("max_screens_per_run", 1)), "svc": None}  # số màn được SINH MỚI trong lượt này
+    if not args.only and scan_sheet(cfg, nt, plan_path, rows, gctx):  # --only: lượt nhắm đích, không tự thêm tab vào kế hoạch
+        rows, err = planmod.read_plan_txt(plan_path)
     state = planmod.load_state()
     only_ok = lambda r: not args.only or args.only in (r["ticket"], r["tab"])  # noqa: E731  (--only nhận mã ticket hoặc tên tab)
     rows = sorted(rows, key=lambda r: (r["priority"], r["row"]))
@@ -1249,7 +1300,6 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
     dl = None if args.force else deadline
     out, overview, updates, log_rows = [], [], {}, []
     stop = False
-    gctx = {"left": int(cfg.get("gen", {}).get("max_screens_per_run", 1)), "svc": None}  # số màn được SINH MỚI trong lượt này
     for r in rows:
         t = r["ticket"]
         st = state.setdefault(t, planmod.new_state())
@@ -1272,6 +1322,14 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
                 updates[r["row"]] = row_updates(st, r["cases"])
                 planmod.save_state(state)
                 continue
+        if job is not None and cfg.get("scan", {}).get("sync_existing", True) and cfg.get("gen", {}).get("sheet_sync", True):
+            try:  # màn đã có script: đọc lại tab (không tốn token), báo khi testcase trên Sheet đổi so với lần đọc trước
+                sy = sheet_sync.sync(r["tab"], svc=sheet_svc(gctx))
+                if sy["ok"] and sy["changed"] and not sy.get("new"):
+                    nt.issue(f"{t}: testcase trên Sheet đã đổi")
+                    nt.say(f"ℹ️ {t} (tab \"{r['tab']}\"): testcase trên Sheet vừa đổi so với lần đọc trước. Script không tự sửa; cần thì chạy `/tms-new-ticket {t}` hoặc nhờ Claude cập nhật script.")
+            except Exception as e:  # noqa: BLE001
+                log(f"{t}: không đồng bộ lại được Sheet ({type(e).__name__})")
         if job is None:
             st.update(status="THIẾU SCRIPT", note=f"chưa có screens/{t}/test_hserp*.py (xem docs/QUY_TRINH_BATCH.md mục 6)")
             ov.update(status=st["status"], note=st["note"])
@@ -1289,9 +1347,10 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
             st["bang_applied"] = False
         if st.get("missing_notified") and job is not None:
             st["missing_notified"] = False
-        # lặp lại mỗi khung giờ: XONG ở khung giờ trước thì làm lại
-        if r["repeat"] == "window" and st["status"] == "XONG" and st.get("window") != window_id:
-            st.update(status="CHƯA CHẠY", cases={}, note="", runs=[])
+        # chạy lại: mỗi lượt batch (plan.rerun_each_run) hoặc dòng có `| lặp` (mỗi khung giờ) -> màn đã XONG thì làm lại từ đầu
+        if should_rerun(cfg, r, st, window_id):
+            st.update(status="CHƯA CHẠY", cases={}, note="", runs=[], skipped={}, target=[])
+            log(f"{t}: đã xong ở lượt trước -> chạy lại từ đầu")
         # lượt trước bị ngắt giữa chừng
         if st["status"] == "ĐANG CHẠY":
             got = recover_interrupted(st, job)
@@ -1425,6 +1484,7 @@ def main() -> int:
     ap.add_argument("--prune-only", action="store_true", help="chỉ dọn video/trace cũ, không chạy test")
     ap.add_argument("--dry-run", action="store_true", help="với --prune-only: chỉ liệt kê, không xoá")
     ap.add_argument("--plan-init", action="store_true", help="tạo file kế hoạch TXT mẫu nếu chưa có")
+    ap.add_argument("--scan-tabs", action="store_true", help="chỉ quét Google Sheet và in ra tab mới sẽ được thêm vào kế hoạch (không ghi file)")
     ap.add_argument("--reset", default="", help="xóa tiến độ một màn (mã ticket hoặc tên tab) để chạy lại từ đầu ở lượt sau")
     ap.add_argument("--plan-status", action="store_true", help="in tình trạng kế hoạch rồi thoát")
     ap.add_argument("--no-plan", action="store_true", help="bỏ qua file kế hoạch, chạy các job bật trong config.json")
@@ -1442,6 +1502,23 @@ def main() -> int:
         else:
             planmod.build_template_txt(plan_path)
             print("Đã tạo file kế hoạch mẫu:", plan_path)
+        return 0
+    if args.scan_tabs:
+        rows, err = planmod.read_plan_txt(plan_path)
+        sc = cfg.get("scan", {})
+        try:
+            tabs = sheet_sync.list_tabs(None)
+        except Exception as e:  # noqa: BLE001
+            print("Không đọc được danh sách tab Sheet:", str(e)[:150] if isinstance(e, RuntimeError) else type(e).__name__)
+            return 1
+        new, later, dup = planmod.scan_new_tabs(tabs, rows or [], planmod.commented_tabs(plan_path), sc.get("pattern", r"HSERP\s*-\s*\d+"),
+                                                sc.get("exclude", []), int(sc.get("max_new_per_run", 5)))
+        print(f"Sheet có {len(tabs)} tab; {len(rows or [])} tab đang bật trong kế hoạch.")
+        print("Tab MỚI sẽ được thêm:", " · ".join(new) or "(không có)")
+        if later:
+            print("Để lượt sau (vượt giới hạn):", " · ".join(later))
+        if dup:
+            print("Bỏ qua (trùng số ticket):", " · ".join(dup))
         return 0
     if args.reset:
         key = planmod.ticket_of(args.reset)

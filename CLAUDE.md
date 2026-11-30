@@ -30,7 +30,7 @@ screens/HSERP-NNNN/        mỗi màn một thư mục: test_hserpNNNN.py + evid
   evidence/: 1128 theo cấu trúc mới (README.md + testcases.json + runs/<ngày_giờ_auto|roles>/{screenshots,video,data,trace,report} + _superseded/);
              1120, 1137 còn cấu trúc cũ evidence/auto_YYYYMMDD_HHMM/
 batch/                     chạy batch theo lịch (Task Scheduler 18:00 và 04:00, chỉ đọc): run_batch.py, config.json, install_tasks.ps1, README.md
-                           KE_HOACH_CHAY.txt = file kế hoạch (mỗi dòng một tên tab theo thứ tự chạy; `#` tắt, `!` chạy lại; batch ghi trạng thái cuối dòng, chạy tiếp ca dở, bỏ qua màn xong); tokens.py = token Claude Code đã dùng
+                           KE_HOACH_CHAY.txt = file kế hoạch (mỗi dòng một tên tab theo thứ tự chạy; batch tự quét tab mới của Google Sheet và thêm vào cuối file, tab tắt bằng `#` thì không thêm lại; `#` tắt, `!` chạy lại; batch ghi trạng thái cuối dòng, chạy tiếp ca dở, bỏ qua màn xong); tokens.py = token Claude Code đã dùng
                            report_gen.py + build_report.py + report_prompt.md = viết báo cáo sau mỗi màn bằng `claude -p` (Claude chạy ngầm), đo token thật
 batch/runs/                tóm tắt từng lượt batch (summary.md, LATEST.md)
 batch/slack_conflicts.py   hỏi theo từng ca khi ca không tự chạy được (trả lời `b` = bỏ qua, `d` = dừng, khác = thông tin)

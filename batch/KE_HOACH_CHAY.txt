@@ -5,7 +5,8 @@
 # Tùy chọn sau dấu |:   HSERP- 1137 (020) | ca=001,006 | lặp      (ca=chỉ vài ca; lặp=chạy lại mỗi khung giờ)
 #   acc=TÊN = chạy màn này bằng tài khoản khác trong .env (vd  HSERP- 1140 (023) | acc=HOANGNHAT ; 시스템관리자 cho màn cài đặt). Mặc định: account trong config.json
 # Cuối mỗi dòng batch tự ghi trạng thái dạng  # [batch] XONG 25/25 · ...  (đừng sửa phần này).
-# Cần có script screens/HSERP-NNNN/test_hserpNNNN.py cho màn đó, nếu chưa có sẽ báo THIẾU SCRIPT.
+# Cần có script screens/HSERP-NNNN/test_hserpNNNN.py cho màn đó, nếu chưa có batch tự nhờ Claude sinh.
+# TỰ QUÉT SHEET: tab HSERP-<số> mới trong Google Sheet sẽ được batch TỰ THÊM vào cuối file này. Muốn một màn không chạy: thêm # đầu dòng (đừng xoá dòng, nếu xoá batch sẽ thêm lại).
 
 # HSERP- 1128 (011)
 # HSERP- 1120 (003)

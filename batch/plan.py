@@ -415,6 +415,72 @@ def write_back_txt(path: str, annotations: dict) -> tuple:
         return False, f"{type(e).__name__}: {str(e)[:80]}"
 
 
+def norm_tab(t: str) -> str:
+    return " ".join(str(t).lower().split())
+
+
+_COMMENTED_TAB_RE = re.compile(r"^!?\s*(HSERP\s*-\s*\d+[^|]*?)\s*(?:\||$)", re.I)
+
+
+def commented_tabs(path: str) -> set:
+    """Tên tab (đã chuẩn hoá) trong các dòng ĐÃ TẮT bằng `#` (vd `# HSERP- 1120 (003)`, `#HSERP- 1133 (016)`): quét Sheet không được thêm lại những tab này.
+    Chỉ nhận dòng chú thích BẮT ĐẦU bằng tên tab; câu hướng dẫn có nhắc tên tab ở giữa câu không tính."""
+    out: set = set()
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        s = line.strip()
+        if not s.startswith("#") or s.startswith(TXT_MARK):
+            continue
+        body = s.lstrip("#").strip()
+        body = re.split(r"\s#", body, maxsplit=1)[0]
+        m = _COMMENTED_TAB_RE.match(body)
+        if m:
+            out.add(norm_tab(m.group(1)))
+    return out
+
+
+def scan_new_tabs(all_tabs: list, plan_rows: list, commented: set, pattern: str = r"HSERP\s*-\s*\d+", exclude=(), max_new: int = 5) -> tuple:
+    """Từ danh sách tab của Google Sheet tìm tab MỚI chưa có trong kế hoạch. Trả về (tab_mới_sẽ_thêm, tab_mới_chưa_thêm_vì_vượt_giới_hạn, tab_bỏ_qua_vì_trùng_số_ticket).
+    - Chỉ xét tab khớp `pattern` (mặc định tên có `HSERP-<số>`; bỏ qua GNB, SNB, Common, 스토리 색인…).
+    - Tab đã có trong kế hoạch (bật) hoặc đã bị tắt bằng `#` thì KHÔNG thêm.
+    - Tab trùng số ticket với màn đã có trong kế hoạch (kể cả màn đã tắt) bị bỏ qua: tiến độ lưu theo số ticket nên hai tab cùng số sẽ lẫn nhau."""
+    known_tabs = {norm_tab(r["tab"]) for r in plan_rows} | set(commented)
+    known_tickets = {r["ticket"] for r in plan_rows} | {ticket_of(t) for t in commented}
+    new, dup = [], []
+    for tab in all_tabs:
+        if not re.search(pattern, tab, re.I) or norm_tab(tab) in known_tabs:
+            continue
+        if any(e and e.lower() in tab.lower() for e in exclude):
+            continue
+        tk = ticket_of(tab)
+        if tk in known_tickets:
+            dup.append(tab)
+            continue
+        new.append(tab)
+        known_tickets.add(tk)
+    return new[:max_new], new[max_new:], dup
+
+
+def append_tabs(path: str, tabs: list, stamp: str) -> tuple:
+    """Thêm mỗi tab một dòng vào cuối file kế hoạch, kèm chú thích nguồn. Không sửa gì khác. Trả về (ok, lý do)."""
+    if not tabs:
+        return True, ""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+        nl = "\r\n" if b"\r\n" in raw else "\n"
+        add = ("" if (not raw or raw.endswith(b"\n")) else nl) + "".join(f"{t}    # [batch] MỚI từ Sheet {stamp}{nl}" for t in tabs)
+        with open(path, "ab") as f:
+            f.write(add.encode("utf-8"))
+        return True, ""
+    except OSError as e:
+        return False, f"{type(e).__name__}"
+
+
 def build_template_txt(path: str):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:

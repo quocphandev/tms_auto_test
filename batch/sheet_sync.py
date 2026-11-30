@@ -106,6 +106,13 @@ def service():
     return build("sheets", "v4", credentials=cred, cache_discovery=False), cfg["sheet"]
 
 
+def list_tabs(svc=None) -> list:
+    """Tên mọi tab của Google Sheet (chỉ đọc, không tốn token)."""
+    sh, sid = svc or service()
+    meta = sh.spreadsheets().get(spreadsheetId=sid, fields="sheets.properties.title").execute()
+    return [t["properties"]["title"] for t in meta.get("sheets", [])]
+
+
 def read_tab(tab: str, svc=None) -> tuple:
     """(các dòng của tab, tên file Sheet)."""
     sh, sid = svc or service()
@@ -125,7 +132,7 @@ def ev_dir(ticket: str) -> str:
 def sync(tab: str, dry: bool = False, svc=None) -> dict:
     """Trả về {ok, ticket, tab, path, n, changed, kept_manual, note}. Không ném lỗi: lỗi ghi vào note."""
     ticket = planmod.ticket_of(tab)
-    out = {"ok": False, "ticket": ticket, "tab": tab, "path": "", "n": 0, "changed": False, "kept_manual": False, "note": ""}
+    out = {"ok": False, "ticket": ticket, "tab": tab, "path": "", "n": 0, "changed": False, "kept_manual": False, "note": "", "new": False}
     try:
         rows, book = read_tab(tab, svc)
     except (RuntimeError, LookupError) as e:
@@ -167,6 +174,7 @@ def sync(tab: str, dry: bool = False, svc=None) -> dict:
             old = None
     elif old is not None:
         doc["title"] = old.get("title", "")
+    out["new"] = old is None
     out["changed"] = old is None or old.get("signature") != sig
     out["path"] = os.path.relpath(path, ROOT).replace("\\", "/")
     out["ok"] = True
