@@ -208,6 +208,7 @@ def attach_report(cfg: dict, nt, res: dict, label: str, tab: str, run_dirs: list
         if st.get("report_sig") == report_gen.signature(st["cases"]) and st.get("report_path"):
             res["report"] = {"skipped": True, "ok": True, "ai": False, "html": st["report_path"], "usage": None,
                              "note": "kết quả không đổi so với báo cáo trước nên không viết lại (tiết kiệm token)"}
+            _ledger(nt, label, "report", None, note="kết quả không đổi, không viết lại")
             return
     nt.state["current"] = f"{label} (đang viết báo cáo)"
     try:
@@ -216,6 +217,7 @@ def attach_report(cfg: dict, nt, res: dict, label: str, tab: str, run_dirs: list
         r = {"ok": False, "ai": False, "html": "", "usage": None, "turns": 0, "note": f"lỗi khi viết báo cáo: {type(e).__name__}"}
     res["report"] = r
     u = r.get("usage")
+    _ledger(nt, label, "report", u, r.get("turns", 0), "" if u else (r.get("note") or "")[:80])
     if u:
         base = res.get("ai_tokens") or {"in": 0, "out": 0}
         res["ai_tokens"] = {"in": base["in"] + u["in"], "out": base["out"] + u["out"]}
@@ -357,7 +359,8 @@ def prune(cfg: dict, dry: bool = False) -> dict:
     return res
 
 
-def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dict | None = None, overview: list | None = None, cfg: dict | None = None):
+def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dict | None = None, overview: list | None = None, cfg: dict | None = None,
+                  ledger: list | None = None):
     prev = previous_cases(outdir)
     lines = [f"# Batch TMS QA — {started:%Y-%m-%d %H:%M} ({slot})", "",
              "Chỉ đọc, tài khoản test trong `.env`. Giờ theo giờ máy.", "",
@@ -390,8 +393,15 @@ def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dic
             lines.append(f"| {o['ticket']} | {'Có' if o['enabled'] else 'Không'} | {o['status']} | {o.get('done_text', '')} | {o.get('note', '')} |")
         lines.append("")
     if cfg is not None:
-        lines += ["## Token AI theo màn", ""] + [f"- {j['name']}: {tokmod.fmt(sum((j.get('ai_tokens') or {}).values()))}" for j in jobs]
-        lines += ["", "Batch chạy Playwright, không gọi AI nên token AI là 0 (số đo từ kết quả của script, không phải ước lượng).", ""]
+        led = ledger if ledger is not None else []
+        ledger_fill(led, jobs)
+        lines += ["## Token theo từng bước (lượt này)", "",
+                  "Số đo thật từ `usage` của từng lần gọi `claude -p`. Bước không gọi AI (đọc Sheet, chạy Playwright, upload Drive/Sheet) luôn là 0.", ""]
+        for t in dict.fromkeys(e["ticket"] for e in led):
+            lines.append(f"### {t}")
+            lines += [x.strip() for x in ledger_screen_lines(led, t, md=True)]
+            lines.append("")
+        lines += ["### Cả lượt", ""] + ledger_run_lines(led, md=True) + [""]
     if pr is not None:
         lines.append("## Dọn dẹp video/trace cũ")
         if not pr.get("enabled"):
@@ -409,6 +419,128 @@ def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dic
         json.dump({"slot": slot, "started": started.isoformat(timespec="seconds"), "jobs": jobs}, f, ensure_ascii=False, indent=1)
     with open(os.path.join(OUT_ROOT, "LATEST.md"), "w", encoding="utf-8") as f:
         f.write(md)
+
+
+# Các bước của một màn, theo thứ tự hiển thị trong bảng token: (khoá, tên, có gọi Claude không).
+# Bước không gọi AI luôn hiện 0 để người đọc thấy rõ chỗ nào tốn, chỗ nào không.
+TOKEN_STEPS = [
+    ("sheet", "Đọc Google Sheet", False),
+    ("gen", "Sinh script (phân tích Jira/Figma + viết + chạy thử)", True),
+    ("run", "Chạy test (Playwright)", False),
+    ("repair", "Sửa ca BLOCKED", True),
+    ("report", "Viết báo cáo", True),
+    ("upload", "Upload Drive + ghi Sheet", False),
+]
+STEP_NAME = {k: n for k, n, _ in TOKEN_STEPS}
+
+
+def _blank_tok() -> dict:
+    return {"in": 0, "out": 0, "cache_read": 0, "cost": 0.0, "turns": 0, "calls": 0, "note": ""}
+
+
+def ledger_add(ledger: list, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "") -> dict:
+    """Ghi token của MỘT lần gọi Claude vào sổ của lượt (cùng ticket + bước thì cộng dồn). usage = {in, out, cache_read, cost}."""
+    e = next((x for x in ledger if x["ticket"] == ticket and x["step"] == step), None)
+    if e is None:
+        e = {"ticket": ticket, "step": step, **_blank_tok()}
+        ledger.append(e)
+    u = usage or {}
+    e["in"] += int(u.get("in", 0) or 0)
+    e["out"] += int(u.get("out", 0) or 0)
+    e["cache_read"] += int(u.get("cache_read", 0) or 0)
+    e["cost"] = round(e["cost"] + float(u.get("cost", 0.0) or 0.0), 4)
+    e["turns"] += int(turns or 0)
+    e["calls"] += 1 if usage else 0
+    if note:
+        e["note"] = note
+    return e
+
+
+def ledger_sum(entries: list) -> dict:
+    s = _blank_tok()
+    for e in entries:
+        for k in ("in", "out", "cache_read", "turns", "calls"):
+            s[k] += e.get(k, 0)
+        s["cost"] = round(s["cost"] + e.get("cost", 0.0), 4)
+    return s
+
+
+def _tok_text(s: dict, md: bool = False) -> str:
+    b = "**" if md else "*"
+    t = f"{b}{tokmod.fmt(s['in'] + s['out'])}{b} (vào {tokmod.fmt(s['in'])} · ra {tokmod.fmt(s['out'])})"
+    if s.get("cost"):
+        t += f" · ≈ ${s['cost']:.2f}"
+    if s.get("turns"):
+        t += f" · {s['turns']} lượt xử lý"
+    return t
+
+
+def ledger_screen_lines(ledger: list, ticket: str, md: bool = False) -> list:
+    """Bảng token MỘT màn trong lượt này: đủ mọi bước (bước không dùng AI ghi 0) + dòng tổng màn."""
+    mine = [e for e in ledger if e["ticket"] == ticket]
+    out = []
+    for key, name, ai in TOKEN_STEPS:
+        e = next((x for x in mine if x["step"] == key), None)
+        used = (e["in"] + e["out"]) if e else 0
+        if used:
+            out.append(f"   • {name}: {_tok_text(e, md)}" + (f" — {e['note']}" if e.get("note") else ""))
+        elif e and e.get("note"):
+            out.append(f"   • {name}: 0 ({e['note']})")
+        else:
+            out.append(f"   • {name}: 0 ({'lượt này không cần' if ai else 'không dùng AI'})")
+    out.append(f"   = Tổng màn này: {_tok_text(ledger_sum(mine), md)}")
+    return out
+
+
+def ledger_run_lines(ledger: list, md: bool = False) -> list:
+    """Bảng token CẢ LƯỢT: từng màn (chỉ bước tốn token), cộng theo bước, rồi dòng tổng."""
+    out = []
+    tickets = list(dict.fromkeys(e["ticket"] for e in ledger))
+    for t in tickets:
+        mine = [e for e in ledger if e["ticket"] == t and e["in"] + e["out"]]
+        if not mine:
+            out.append(f"• {t}: 0 (không gọi AI)")
+            continue
+        parts = [f"{STEP_NAME.get(e['step'], e['step'])} {tokmod.fmt(e['in'] + e['out'])}" for e in
+                 sorted(mine, key=lambda x: [k for k, _, _ in TOKEN_STEPS].index(x["step"]) if x["step"] in STEP_NAME else 99)]
+        out.append(f"• {t}: " + " · ".join(parts) + f" → {tokmod.fmt(ledger_sum(mine)['in'] + ledger_sum(mine)['out'])}")
+    by_step = []
+    for key, name, _ in TOKEN_STEPS:
+        s = ledger_sum([e for e in ledger if e["step"] == key])
+        by_step.append(f"{name}: {tokmod.fmt(s['in'] + s['out'])}")
+    out.append("Theo bước: " + " · ".join(by_step))
+    b = "**" if md else "*"
+    tot = ledger_sum(ledger)
+    out.append(f"🔢 {b}Tổng token cả lượt: {tokmod.fmt(tot['in'] + tot['out'])}{b} (vào {tokmod.fmt(tot['in'])} · ra {tokmod.fmt(tot['out'])})"
+               + (f" · ≈ ${tot['cost']:.2f} (quy đổi theo giá API)" if tot["cost"] else "")
+               + (f" · đọc lại cache {tokmod.fmt(tot['cache_read'])} (không tính)" if tot["cache_read"] else ""))
+    return out
+
+
+def ledger_fill(ledger: list, jobs: list):
+    """Màn không qua sổ (chế độ không kế hoạch / job cũ): ghi số token script tự báo vào bước chạy test để màn vẫn có dòng trong bảng."""
+    for j in jobs:
+        if not any(e["ticket"] == j["name"] for e in ledger):
+            t = j.get("ai_tokens") or {}
+            ledger_add(ledger, j["name"], "run", t if sum(t.values()) else None)
+
+
+def machine_today_line(cfg: dict, batch_total: int) -> str:
+    """Dòng riêng: token Claude Code trên máy hôm nay (đọc nhật ký phiên, ước tính, đã gồm cả batch). KHÔNG cộng vào tổng batch."""
+    try:
+        day = tokmod.used(tokmod.collect("project")["day"])
+    except Exception:  # noqa: BLE001
+        return ""
+    if not day:
+        return ""
+    return (f"🖥️ Claude Code dự án này trên máy hôm nay (ước tính từ nhật ký, gồm cả batch): {tokmod.fmt(day)}"
+            f" → chạy tay ≈ {tokmod.fmt(max(day - batch_total, 0))}. Không cộng vào tổng batch.")
+
+
+def _ledger(nt, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = ""):
+    led = getattr(nt, "tok_steps", None)
+    if led is not None:
+        ledger_add(led, ticket, step, usage, turns, note)
 
 
 LABEL = {"continue": "tiếp", "skip": "bỏ qua", "stop": "dừng", "retry": "thử lại"}
@@ -438,7 +570,8 @@ class Notifier:
         self.store = conflicts.ConflictStore() if self.slack else None  # câu hỏi "case không tự chạy được" đang chờ trả lời
         self.pubs = pub.PublishStore() if self.slack else None  # lời đề nghị "đưa lên Drive + cập nhật Sheet" đang chờ y/n
         self._warned_google = False
-        self.windows = cfg.get("windows", ["18:00-22:00", "04:00-06:00"])
+        self.tok_steps: list = []  # sổ token của lượt này: mỗi dòng {ticket, step, in, out, cache_read, cost, turns, calls, note}
+        self.windows =cfg.get("windows", ["18:00-22:00", "04:00-06:00"])
         self._clock = threading.Lock()
 
     @property
@@ -790,15 +923,12 @@ class Notifier:
                 lines.append("   (Muốn link Artifact trên claude.ai: nhờ Claude Code \"publish báo cáo mới nhất\".)")
             if rp.get("note") and not rp.get("skipped"):
                 lines.append(f"   ⚠️ {rp['note']}")
-        u = (rp or {}).get("usage") if rp and not rp.get("skipped") else None
-        if u:
-            lines.append(f"🔢 *Token Claude đã dùng để viết báo cáo màn này: {tokmod.fmt(u['in'] + u['out'])}* (vào {tokmod.fmt(u['in'])} · ra {tokmod.fmt(u['out'])})"
-                         f" · đọc lại cache {tokmod.fmt(u.get('cache_read', 0))} (không tính) · {rp.get('turns', 0)} lượt xử lý · ≈ ${u.get('cost', 0):.2f} (quy đổi theo giá API)")
-        else:
-            t = f"🔢 *Token AI đã tiêu tốn để chạy màn này: {tokmod.fmt(used)}* (vào {tokmod.fmt(tk['in'])} · ra {tokmod.fmt(tk['out'])})"
-            if used == 0:
-                t += " — không gọi AI cho màn này."
-            lines.append(t)
+        mine = [e for e in self.tok_steps if e["ticket"] == label]
+        if not mine and used:  # gọi screen_done mà không qua sổ (job cũ): vẫn ghi số script tự báo vào bước chạy test
+            ledger_add(self.tok_steps, label, "run", tk)
+        lines.append("🔢 *Token theo từng bước (lượt này):*")
+        lines += ledger_screen_lines(self.tok_steps, label)
+        used = sum(e["in"] + e["out"] for e in self.tok_steps if e["ticket"] == label)
         if cum and (cum["in"] + cum["out"]) != used:
             lines.append(f"   Tích lũy qua các lượt chạy của màn này (phân tích + sinh script + báo cáo): {tokmod.fmt(cum['in'] + cum['out'])}.")
         if offer_text:
@@ -835,10 +965,13 @@ class Notifier:
         if pr and pr.get("enabled") and pr.get("files"):
             lines.append(f"🧹 Dọn video/trace cũ: {pr['files']} file, {pr['mb']} MB.")
         lines.append(f"Chi tiết: `{os.path.relpath(os.path.join(outdir, 'summary.md'), HERE)}`")
-        tin = sum((j.get("ai_tokens") or {}).get("in", 0) for j in jobs)
-        tout = sum((j.get("ai_tokens") or {}).get("out", 0) for j in jobs)
-        tt = sum(f.get("tokens", 0) for f in self.state.get("finished", []))
-        lines.append(f"🔢 Token AI cả lượt: *{tokmod.fmt(max(tin + tout, tt))}*" + (f" (vào {tokmod.fmt(tin)} · ra {tokmod.fmt(tout)})" if tin + tout else "") + ".")
+        ledger_fill(self.tok_steps, jobs)
+        lines.append("🔢 *Token theo từng bước (lượt này):*")
+        lines += ledger_run_lines(self.tok_steps)
+        tot = ledger_sum(self.tok_steps)
+        mline = machine_today_line(self.cfg, tot["in"] + tot["out"])
+        if mline:
+            lines.append(mline)
         if self.state.get("issues"):
             lines.append("⚠️ Vấn đề trong lượt: " + " | ".join(self.state["issues"][-6:]))
         self.say("\n".join(lines), footer=True)
@@ -1089,7 +1222,7 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
         gcfg = {**cfg.get("gen", {}), "max_turns": rc.get("max_turns", 30), "timeout_min": rc.get("timeout_min", 20)}  # sửa ít ca: giới hạn lượt/thời gian nhỏ hơn sinh script
         out = script_gen.repair(ticket, tab, gcfg, g.get("session", ""), why, dl.timestamp() if dl else None)
         g["session"] = out.get("session") or g.get("session", "")
-        _gen_tokens(st, g, out)
+        _gen_tokens(st, g, out, nt, ticket, "repair")
         repaired.extend(k for k in fixable if k not in repaired)
         _cases_cache.pop(job["script"], None)
         nt.stage(f"chạy lại {len(fixable)} ca đã sửa")
@@ -1111,7 +1244,10 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
 GEN_HOLD = ("ĐANG SINH", "CHỜ DUYỆT", "TỪ CHỐI", "LỖI")  # trạng thái sinh script khiến màn CHƯA được chạy chính thức
 
 
-def _gen_tokens(st: dict, g: dict, res: dict) -> str:
+def _gen_tokens(st: dict, g: dict, res: dict, nt=None, ticket: str = "", step: str = "gen") -> str:
+    """Cộng token của một lần gọi Claude (sinh script / sửa BLOCKED) vào tích lũy của màn và vào sổ token của lượt (bước `step`)."""
+    if ticket:
+        _ledger(nt, ticket, step, res.get("usage"), res.get("turns", 0))
     u = res.get("usage") or {}
     tin, tout = int(u.get("in", 0)), int(u.get("out", 0))
     cum = st.get("ai_tokens") or {"in": 0, "out": 0}
@@ -1199,7 +1335,7 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
             return True
         return False
     g["session"] = res.get("session") or g.get("session", "")
-    tok = _gen_tokens(st, g, res)
+    tok = _gen_tokens(st, g, res, nt, t, "gen")
     _cases_cache.pop(p["script_rel"], None)  # script vừa đổi: hỏi lại danh sách ca
     k = script_gen.counts(t)
     waiting = [tc for tc, v in script_gen.read_cases(t).items() if (v or {}).get("status") == "waiting"]
@@ -1420,6 +1556,8 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
                     + (f"; còn lại: {', '.join(rem[:15])}" if rem else ""))
         res, stop_now = run_with_asking(job, cfg, outdir, dl, nt, extra, ctx)
         stop = stop or stop_now
+        rt = res.get("ai_tokens") or {}
+        _ledger(nt, t, "run", rt if sum(rt.values()) else None)  # Playwright không gọi AI: thường 0 (số do script tự báo nếu có)
         if res["status"] == "SKIPPED":
             st["status"] = "CHẠY DỞ" if st["cases"] else "CHƯA CHẠY"
             st["note"] = res["note"]
@@ -1463,7 +1601,8 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
                                  skips=skips, offer_text=offer["text"] if offer else "")
         if offer:
             nt.register_offer(offer, ts_done)
-        nt.state["finished"].append({"name": t, "status": st["status"], "counts": counts_of(st["cases"]), "tokens": sum(all_tok.values())})
+        nt.state["finished"].append({"name": t, "status": st["status"], "counts": counts_of(st["cases"]),
+                                      "tokens": sum(e["in"] + e["out"] for e in nt.tok_steps if e["ticket"] == t)})  # token của LƯỢT NÀY (không cộng dồn)
         nt.stage("")
         nt.state.update(done=nt.state["done"] + 1, current="")
         ov.update(status=st["status"], done_text=done_text(st, target), note=st["note"])
@@ -1592,7 +1731,7 @@ def main() -> int:
         else:
             jobs_out = orchestrate(cfg, args, outdir, deadline, nt)
         pr = prune(cfg)  # dọn SAU khi các job đã xong, không đụng lượt đang chạy
-        write_summary(outdir, args.slot, started, jobs_out, pr, overview, cfg)
+        write_summary(outdir, args.slot, started, jobs_out, pr, overview, cfg, nt.tok_steps)
         nt.finish(jobs_out, pr, outdir, overview)
     finally:
         nt.close()

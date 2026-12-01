@@ -13,10 +13,17 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 import time
 from datetime import date, datetime
 
 CLAUDE_PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def project_dir_name(root: str = PROJECT_ROOT) -> str:
+    """Tên thư mục nhật ký Claude Code của dự án: mọi ký tự không phải chữ/số thành '-' (vd D:\tms_auto_test -> D--tms-auto-test)."""
+    return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(root))
 _cache: dict = {"t": 0.0, "scope": None, "val": None}
 
 
@@ -33,13 +40,13 @@ def _add(b: dict, u: dict):
 
 
 def collect(scope: str = "all") -> dict:
-    """scope: 'all' = mọi dự án Claude Code trên máy; 'project' = chỉ dự án TMS_QA_Playwright."""
+    """scope: 'all' = mọi dự án Claude Code trên máy; 'project' = chỉ dự án này (thư mục gốc chứa batch/)."""
     if _cache["val"] is not None and _cache["scope"] == scope and time.time() - _cache["t"] < 60:
         return _cache["val"]
     seen: dict = {}
     if os.path.isdir(CLAUDE_PROJECTS):
         for d in glob.glob(os.path.join(CLAUDE_PROJECTS, "*")):
-            if scope == "project" and not os.path.basename(d).endswith("TMS-QA-Playwright"):
+            if scope == "project" and os.path.basename(d).lower() != project_dir_name().lower():
                 continue
             for f in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True):
                 try:

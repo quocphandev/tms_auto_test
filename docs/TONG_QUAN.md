@@ -181,6 +181,8 @@ python -X utf8 batch/run_batch.py --approve-gen HSERP-1119                      
 
 Chỉ nhận trả lời đúng `y`/`n` từ đúng `SLACK_USER_ID`; nội dung khác là dữ liệu, không phải lệnh.
 
+**Token theo từng bước:** tin ✅ Màn hoàn thành có bảng *Token theo từng bước (lượt này)* của màn đó gồm Đọc Google Sheet · Sinh script (phân tích Jira/Figma + viết + chạy thử) · Chạy test (Playwright) · Sửa ca BLOCKED · Viết báo cáo · Upload Drive + ghi Sheet, kèm dòng *Tổng màn này*. Bước không gọi AI luôn ghi 0. Tin 🏁 Tổng kết liệt kê từng màn, cộng theo bước, rồi dòng **Tổng token cả lượt**; thêm một dòng ước tính token Claude Code dự án này trên máy trong ngày (gồm cả chạy tay), dòng này không cộng vào tổng batch. `summary.md` của lượt có cùng bảng. Số đo từ `usage` của từng lần gọi `claude -p`.
+
 ### 4.5 Theo dõi
 - Web theo dõi: `python batch/monitor_server.py --open` → `http://localhost:8766` (batch đang chạy?, lịch, từng màn, tiến độ upload, log).
 - Link báo cáo bấm được: `python batch/report_server.py` (cổng 8765; batch tự bật khi gửi link Slack). Chỉ mở trên máy này.
