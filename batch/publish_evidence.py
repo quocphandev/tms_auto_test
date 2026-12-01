@@ -340,10 +340,8 @@ class PublishStore:
             pass
 
     def save(self):
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, self.path)
+        import safe_io
+        safe_io.save_json(self.path, self.data)
 
     @staticmethod
     def signature(ticket: str, cases: dict) -> str:
@@ -352,9 +350,11 @@ class PublishStore:
     def find(self, sig: str) -> Optional[dict]:
         return self.data["offers"].get(sig)
 
-    def create(self, sig: str, ticket: str, tab: str, run_dirs: list) -> dict:
-        o = {"sig": sig, "ticket": ticket, "tab": tab, "run_dirs": run_dirs, "channel": "", "ts": "", "status": "pending",
+    def create(self, sig: str, ticket: str, tab: str, run_dirs: list, channel: str = "", ts: str = "", status: str = "pending", **extra) -> dict:
+        """Tạo + lưu MỘT lần với đủ channel/ts/status (tránh offer "mồ côi" thiếu ts nếu tiến trình sập giữa hai lần lưu)."""
+        o = {"sig": sig, "ticket": ticket, "tab": tab, "run_dirs": run_dirs, "channel": channel, "ts": ts, "status": status,
              "seen": [], "created": datetime.now().isoformat(timespec="seconds")}
+        o.update(extra)
         self.data["offers"][sig] = o
         self.save()
         return o

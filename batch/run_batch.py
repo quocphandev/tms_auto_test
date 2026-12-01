@@ -259,6 +259,14 @@ def run_job(job: dict, cfg: dict, outdir: str, deadline: datetime | None, extra_
         res.update(status="SKIPPED", note="đã hết khung giờ trước khi kịp bắt đầu")
         return res
     cmd = [sys.executable, "-X", "utf8", "-u", job["script"], "--headless", "--account", cfg.get("account", "HIEN")] + job.get("args", []) + list(extra_args or [])
+    if (cfg.get("create_data") or {}).get("enabled") and "--allow-create" not in cmd:  # người dùng cho phép 2026-12-01: batch chạy cả ca ghi dữ liệu [QA-AI]
+        try:
+            with open(os.path.join(HERE, job["script"]), encoding="utf-8") as _f:
+                _src = _f.read()
+        except OSError:
+            _src = ""
+        if "allow-create" in _src or "tms_runner" in _src:  # chỉ khi script hỗ trợ cờ này (tránh lỗi argparse)
+            cmd.append("--allow-create")
     if "--evidence" not in cmd:  # bằng chứng THEO CA (video + ảnh theo Test case ID, có con trỏ/khung đỏ) nếu script hỗ trợ — để đưa lên Drive theo ca
         try:
             if "per-case" in ((script_cases(job) or {}).get("evidence") or []):
@@ -548,6 +556,91 @@ EMOJI = {"continue": "✅", "skip": "⏭️", "stop": "🛑", "retry": "🔁"}
 TERMINAL = ("PASS", "FAIL", "BLOCKED", "SKIP", "SKIPPED", "NOT_RUN")
 
 
+class FileLock:
+    """Khoá file đơn giản (O_EXCL). Khoá cũ hơn stale_s coi như treo và bị chiếm. wait_s=0: không đợi, got=False nếu đang bị giữ."""
+
+    def __init__(self, path: str, wait_s: float = 0, stale_s: float = 1800):
+        self.path, self.wait_s, self.stale_s, self.got = path, wait_s, stale_s, False
+
+    def __enter__(self):
+        end = time.time() + self.wait_s
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                self.got = True
+                return True
+            except FileExistsError:
+                try:
+                    if time.time() - os.path.getmtime(self.path) > self.stale_s:
+                        os.remove(self.path)
+                        continue
+                except OSError:
+                    pass
+                if time.time() >= end:
+                    return False
+                time.sleep(1)
+            except OSError:
+                return False
+
+    def __exit__(self, *a):
+        if self.got:
+            try:
+                os.remove(self.path)
+            except OSError:
+                pass
+
+
+def spawn_publish_watcher():
+    """Bật tiến trình nền --watch nếu chưa có (không cửa sổ, ưu tiên thấp). Lỗi thì bỏ qua: tác vụ Task Scheduler vẫn quét dự phòng."""
+    try:
+        with FileLock(os.path.join(BATCH_DIR, ".watch.lock"), wait_s=0) as got:
+            if not got:
+                return  # đã có watcher
+        exe = sys.executable
+        pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        subprocess.Popen([pyw if os.path.exists(pyw) else exe, os.path.join(BATCH_DIR, "run_batch.py"), "--watch"], cwd=HERE,
+                         creationflags=NO_WINDOW | 0x00004000 | 0x00000008, stdin=subprocess.DEVNULL,  # BELOW_NORMAL | DETACHED
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:  # noqa: BLE001
+        log(f"Không bật được tiến trình nền upload ({type(e).__name__})")
+
+
+def watch_publish(once: bool, poll_s: float = 20.0) -> int:
+    """--process-publish (once) / --watch: đọc y/n trong Slack và upload; --watch lặp đến khi không còn offer nào chờ."""
+    cfg = json.load(open(os.path.join(BATCH_DIR, "config.json"), encoding="utf-8"))
+    if not once:
+        lk = FileLock(os.path.join(BATCH_DIR, ".watch.lock"), wait_s=0, stale_s=600)
+        if not lk.__enter__():
+            return 0  # đã có watcher khác
+    try:
+        idle = 0
+        while True:
+            try:
+                st = pub.PublishStore()
+                busy = [o for o in st.data["offers"].values() if o["status"] in ("pending", "yes", "no", "running")]
+                if busy:
+                    idle = 0
+                    nt = Notifier(cfg, "publish", datetime.now())
+                    nt.process_publish()
+                else:
+                    idle += 1
+                if not once:
+                    try:
+                        os.utime(os.path.join(BATCH_DIR, ".watch.lock"))  # giữ khoá còn "tươi"
+                    except OSError:
+                        pass
+            except Exception as e:  # noqa: BLE001  (lỗi mạng/Slack: ngủ rồi thử lại, không sập)
+                log(f"watch: {type(e).__name__}")
+            if once or idle >= 2:
+                return 0
+            time.sleep(poll_s)
+    finally:
+        if not once:
+            lk.__exit__()
+
+
 class Notifier:
     """Thông báo & hỏi-đáp qua Slack (DM). Lỗi Slack KHÔNG BAO GIỜ làm hỏng batch; không cấu hình thì im lặng.
     Mỗi tin chính (bắt đầu, tiến độ, câu hỏi, tổng kết) kèm dòng Token."""
@@ -737,14 +830,12 @@ class Notifier:
         """Gắn lời đề nghị vào tin "Màn hoàn thành" vừa gửi: `y`/`n` trả lời trong thread của chính tin đó."""
         if not offer or not self.pubs:
             return
-        o = self.pubs.create(offer["sig"], offer["ticket"], offer["tab"], [os.path.relpath(d, HERE) for d in offer["run_dirs"]])
-        o["screen"] = offer["screen"]
-        o["exclude"] = offer.get("exclude", [])
-        if not ts:
-            o["status"] = "unsent"
-        else:
-            o["channel"], o["ts"] = self.slack.channel or "", ts
-        self.pubs.save()
+        ts = ts or ""
+        self.pubs.create(offer["sig"], offer["ticket"], offer["tab"], [os.path.relpath(d, HERE) for d in offer["run_dirs"]],
+                         channel=(self.slack.channel or "") if ts else "", ts=ts, status="pending" if ts else "unsent",
+                         screen=offer["screen"], exclude=offer.get("exclude", []))
+        if ts:
+            spawn_publish_watcher()  # gõ y -> tiến trình nền thấy trong vài chục giây và tự upload
 
     def poll_publish(self):
         """Chỉ THU câu trả lời y/n (an toàn gọi từ luồng báo hằng giờ); việc upload làm ở process_publish() trong luồng chính."""
@@ -759,6 +850,12 @@ class Notifier:
     def process_publish(self):
         if not self.slack or not self.pubs:
             return
+        with FileLock(os.path.join(BATCH_DIR, ".publish.lock"), wait_s=0) as got:
+            if got:  # tiến trình khác (batch/watcher) đang upload -> bỏ qua, khỏi upload hai lần
+                self._process_publish_locked()
+
+    def _process_publish_locked(self):
+        self.pubs = pub.PublishStore()  # đọc lại: tiến trình khác có thể vừa đổi trạng thái
         self.poll_publish()
         for o in self.pubs.answered():
             t = o["ticket"]
@@ -1276,7 +1373,8 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
         if bad:
             nt.issue(f"{' + '.join(bad)} (MCP) chưa đăng nhập/không dùng được: ca chưa rõ sẽ SKIP")
             nt.say(f"⚠️ {' + '.join(bad)} (MCP) chưa đăng nhập hoặc không dùng được trên máy chạy batch nên Claude không đọc được Jira/Figma: ca chưa rõ tiêu chí sẽ bị SKIP. "
-                   "Để bật: mở `claude` trên máy này, gõ `/mcp` và đăng nhập connector Atlassian + Figma.")
+                   "Để bật: mở `claude` trên máy này, gõ `/mcp` và đăng nhập connector Atlassian + Figma."
+                   + (f" (chi tiết kiểm tra: {ms['note']})" if ms.get("note") else ""))
     # ---- ① đọc Sheet -> testcases.json (chỉ đọc, không tốn token)
     if gc.get("sheet_sync", True):
         try:
@@ -1635,7 +1733,11 @@ def main() -> int:
     ap.add_argument("--no-plan", action="store_true", help="bỏ qua file kế hoạch, chạy các job bật trong config.json")
     ap.add_argument("--approve-gen", default="", help="duyệt script Claude đã sinh cho ticket này (thay cho trả lời y trong Slack)")
     ap.add_argument("--reject-gen", default="", help="không dùng script Claude đã sinh cho ticket này")
+    ap.add_argument("--process-publish", action="store_true", help="một lần: đọc y/n trong Slack và upload Drive + ghi Sheet cho lời đề nghị đang chờ, rồi thoát")
+    ap.add_argument("--watch", action="store_true", help="như --process-publish nhưng lặp mỗi 20 giây đến khi hết lời đề nghị chờ (tiến trình nền nhẹ)")
     args = ap.parse_args()
+    if args.process_publish or args.watch:
+        return watch_publish(once=args.process_publish)
 
     with open(args.config, encoding="utf-8") as f:
         cfg = json.load(f)

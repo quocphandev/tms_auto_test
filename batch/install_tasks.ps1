@@ -31,4 +31,14 @@ function Register-Batch($name, $at, $slot) {
 
 Register-Batch "TMS_QA_Batch_Evening" "18:00" "evening"
 Register-Batch "TMS_QA_Batch_Morning" "04:00" "morning"
-Get-ScheduledTask -TaskName "TMS_QA_Batch_*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime | Format-Table -AutoSize
+
+# Quet y/n upload Drive: moi 5 phut chay "--watch" (thoat ngay neu khong co loi de nghi dang cho; batch cung tu bat watcher khi gui loi de nghi)
+$wAction   = New-ScheduledTaskAction -Execute $py -Argument ('"{0}" --watch' -f $runner) -WorkingDirectory $rootDir
+$wTrigger  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$wSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
+                -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+$wPrincipal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName "TMS_QA_PublishWatch" -Action $wAction -Trigger $wTrigger -Settings $wSettings -Principal $wPrincipal `
+    -Description "TMS QA: quet y/n de upload Drive + ghi Sheet" -Force | Out-Null
+Write-Host "Da dang ky: TMS_QA_PublishWatch (moi 5 phut)"
+Get-ScheduledTask -TaskName "TMS_QA_*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime | Format-Table -AutoSize

@@ -146,10 +146,8 @@ class ConflictStore:
             pass
 
     def save(self):
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, self.path)
+        import safe_io
+        safe_io.save_json(self.path, self.data)
 
     def create(self, ticket: str, tc: str, problem: str, tried: str, need: str, now: Optional[datetime] = None, kind: str = "run",
                extra: Optional[dict] = None) -> dict:

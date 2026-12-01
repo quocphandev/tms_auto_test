@@ -88,6 +88,10 @@
     "claude_bin": null,
     "model": null
   },
+  "create_data": {
+    "_ghi_chu": "Người dùng cho phép 2026-12-01: batch được chạy cả ca TẠO/SỬA/XÓA dữ liệu trên web test (truyền --allow-create). Chỉ mục có tiền tố [QA-AI]; không gán người khác làm phụ trách; không đổi cài đặt dùng chung. enabled=false để quay về chỉ-đọc.",
+    "enabled": true
+  },
   "gen": {
     "_ghi_chu": "Bước ①②: tab trong KE_HOACH_CHAY.txt chưa có script -> đọc Sheet (OAuth) ra testcases.json, Claude chạy ngầm phân tích ca chưa rõ (Jira/Figma qua MCP chỉ-đọc nếu đã đăng nhập) rồi sinh script; KHÔNG hỏi từng ca (ca không giải quyết được -> SKIP); script tự dùng nếu chạy thử đạt (auto_approve). Bật hỏi lại: ask_questions=true, auto_approve=false. Tắt: enabled=false.",
     "enabled": true,

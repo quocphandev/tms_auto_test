@@ -32,6 +32,15 @@ DEFAULT_MCP_READ = [_ATL + t for t in JIRA_READ] + [_FIG + t for t in FIGMA_READ
 DEFAULT_MCP_WRITE = [_ATL + t for t in JIRA_WRITE]
 
 
+CREATE_ON = 'BẬT: batch chạy script với `--allow-create`. Ca cần TẠO/SỬA/XÓA dữ liệu được viết thành `auto` (đánh dấu `write=True` trong CASES của khung `tms_runner`), khi chạy thử riêng ca đó cũng truyền `--allow-create`. BẮT BUỘC: mọi mục tạo ra phải có tiền tố `[QA-AI]` trong tên; chỉ sửa/xóa mục `[QA-AI]` do chính script tạo; KHÔNG gán người khác làm phụ trách/người nhận (gây thông báo); KHÔNG đổi cài đặt dùng chung hay dữ liệu thật của người khác; cuối ca dọn mục đã tạo nếu giao diện cho phép, xác minh bằng API sau khi ghi. Ca vi phạm các điều kiện này thì `manual` kèm lý do.'
+CREATE_OFF = 'TẮT: chỉ đọc, không `--allow-create`. Ca ghi dữ liệu/đổi cài đặt dùng chung -> `manual` kèm lý do.'
+
+
+def create_enabled() -> bool:
+    """config.json -> create_data.enabled: batch được chạy ca ghi dữ liệu [QA-AI] (người dùng cho phép 2026-12-01)."""
+    return bool((_load(os.path.join(BATCH_DIR, "config.json")) or {}).get("create_data", {}).get("enabled"))
+
+
 def mcp_tool_lists(gc: dict) -> tuple:
     """(tool đọc cho phép, tool ghi bị chặn): ưu tiên danh sách trong config.json -> gen.mcp, không có thì dựng theo tên server thật của máy này."""
     mc = gc.get("mcp") or {}
@@ -103,8 +112,9 @@ def mcp_status(gc: dict) -> dict:
         out["note"] = "không tìm thấy lệnh `claude`"
     else:
         try:
+            # stdin=DEVNULL: dưới pythonw (Task Scheduler) không có stdin hợp lệ -> subprocess lỗi "handle is invalid"
             r = subprocess.run(claude + ["mcp", "list"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               timeout=120, creationflags=NO_WINDOW, cwd=ROOT)
+                               timeout=180, creationflags=NO_WINDOW, cwd=ROOT, stdin=subprocess.DEVNULL)
             for line in (r.stdout or "").splitlines():
                 low = line.lower()
                 ok = "connected" in low and "needs auth" not in low and "failed" not in low
@@ -253,6 +263,7 @@ def start(ticket: str, tab: str, gc: dict, on_question=None, known: set | None =
     st = mcp_status(gc) if mc.get("enabled") else {"jira": False, "figma": False, "note": "MCP tắt"}
     mcp_note = ("Jira (MCP) dùng được" if st["jira"] else "Jira (MCP) KHÔNG dùng được") + "; " + ("Figma (MCP) dùng được" if st["figma"] else "Figma (MCP) KHÔNG dùng được")
     sub = {"{{JIRA_URL}}": jira_url or "(chưa cấu hình)", "{{FIGMA}}": figma or "(chưa cấu hình)", "{{MCP_NOTE}}": mcp_note,
+           "{{CREATE_NOTE}}": CREATE_ON if create_enabled() else CREATE_OFF,
            "{{TICKET}}": ticket, "{{TAB}}": tab or ticket, "{{TESTCASES}}": os.path.relpath(p["testcases"], ROOT).replace("\\", "/"),
            "{{SCRIPT}}": p["script_rel"], "{{GEN_DIR}}": os.path.relpath(p["gen"], ROOT).replace("\\", "/"), "{{MAX_Q}}": str(gc.get("max_questions", 8))}
     for k, v in sub.items():

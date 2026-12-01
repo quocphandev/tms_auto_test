@@ -35,7 +35,7 @@ Sửa `config.json`: mỗi job là một khối trong `jobs`; đổi `"enabled":
 ```
 
 - `results_glob` trỏ tới `results.json` mà script sinh ra (đường dẫn tính từ thư mục gốc dự án).
-- **Không** đưa `--allow-create` vào `args`: batch chạy không người trông nên chỉ đọc.
+- Không cần đưa `--allow-create` vào `args`: khi `create_data.enabled = true` trong `config.json` (người dùng cho phép 2026-12-01) batch tự truyền cờ này cho script hỗ trợ, nên ca ghi dữ liệu `[QA-AI]` chạy bình thường. `enabled=false` thì quay về chỉ đọc.
 - Hiện chỉ **HSERP-1128** được bật. 1120, 1132, 1133, 1137 là bản nháp nên đang tắt.
 
 ## Kết quả
