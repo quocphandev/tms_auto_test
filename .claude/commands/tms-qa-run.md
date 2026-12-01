@@ -33,7 +33,7 @@ Giống hệt `/tms-qa-test` (xem file đó và `CLAUDE.md`): mặc định ch�
    cd screens/HSERP-<số>
    python -X utf8 test_hserp<số>.py --evidence per-case [--cases 001,005] [--account TRANG] [--headless]
    ```
-   - Script chưa hỗ trợ `--evidence per-case` (hiện mới có `HSERP-1128`): thêm theo mẫu `test_hserp1128.py` (xem `common/evidence.py`: `Recorder`, `rec.case(tc)`, `cs.shot()`, `_attach_evidence`) hoặc nhờ agent `tms-script-writer`. Không tự thao tác tay ngoài helper — thao tác phải đi qua `common/evidence.py` thì mới có con trỏ/khung đỏ.
+   - Script chưa hỗ trợ `--evidence per-case` (script dùng `common/tms_runner.py` đều đã có): thêm theo mẫu `screens/_mau/test_mau_hserp1128.py` (xem `common/evidence.py`: `Recorder`, `rec.case(tc)`, `cs.shot()`, `_attach_evidence`) hoặc nhờ agent `tms-script-writer`. Không tự thao tác tay ngoài helper — thao tác phải đi qua `common/evidence.py` thì mới có con trỏ/khung đỏ.
    - Ca không có script (`SKIP`): làm tiếp trên UI, vẫn dùng `Recorder` trong script tạm đặt ở `screens/<ticket>/`.
 4. **Xác minh bằng API/DOM** từng ca (không chỉ tin ảnh). Cần nhiều vai trò → quan sát từng tài khoản.
 5. **Mở và kiểm tra bằng chứng**: Đọc (Read) vài ảnh để chắc khung đỏ/con trỏ hiện đúng chỗ; kiểm `data/results.json` mỗi ca có `evidence`.

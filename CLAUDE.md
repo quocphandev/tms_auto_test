@@ -23,13 +23,10 @@ README.md                  cửa vào: bảng mã màn ↔ tên màn, cách ch�
 common/tms_auth.py         đăng nhập tự động bằng .env (dùng chung cho mọi script)
 common/tms_config.py       đọc cấu hình dự án từ .env (Jira/Figma/Sheet/Drive/…)
 common/tms_runner.py       KHUNG CHUNG mọi script màn hình: tham số, đăng nhập + đăng nhập lại, record (mỗi ca một kết quả), ảnh/video/trace, results.json; helper settle/wait_api/dropdown/menu. Sửa khung ở đây, không chép vào script
-common/evidence.py         bằng chứng theo ca: mỗi ca 1 video + ảnh theo Test case ID, con trỏ chuột + khung đỏ (script chạy với --evidence per-case; hiện có HSERP-1128)
-screens/HSERP-NNNN/        mỗi màn một thư mục: test_hserpNNNN.py + evidence/
-  HSERP-1120  IWS-TMS-003  내 업무            HSERP-1128  IWS-TMS-011  회의 후속 조치 (chỉ đọc; + test_hserp1128_roles.py, make_report.py)
-  HSERP-1132  IWS-TMS-015  임원회의 보고       HSERP-1133  IWS-TMS-016  회의록 관리
-  HSERP-1137  IWS-TMS-020  주요 일정 (chỉ đọc)
-  evidence/: 1128 theo cấu trúc mới (README.md + testcases.json + runs/<ngày_giờ_auto|roles>/{screenshots,video,data,trace,report} + _superseded/);
-             1120, 1137 còn cấu trúc cũ evidence/auto_YYYYMMDD_HHMM/
+common/evidence.py         bằng chứng theo ca: mỗi ca 1 video + ảnh theo Test case ID, con trỏ chuột + khung đỏ (script chạy với --evidence per-case; Runner lo sẵn)
+screens/_mau/              script MẪU (test_mau_hserp1128.py, bản đã dò DOM của HSERP-1128) + testcases_mau.json — chỉ để tham khảo khi sinh script
+screens/HSERP-NNNN/        mỗi màn một thư mục: test_hserpNNNN.py + evidence/ (nhánh batch-autogen: chưa có màn nào, batch tự sinh;
+                           bản viết tay của 1119/1120/1128/1132/1133/1137/1140/1142 nằm trên nhánh main)
 batch/                     chạy batch theo lịch (Task Scheduler 18:00 và 04:00, chỉ đọc): run_batch.py, config.json, install_tasks.ps1, README.md
                            KE_HOACH_CHAY.txt = file kế hoạch (mỗi dòng một tên tab theo thứ tự chạy; batch tự quét tab mới của Google Sheet và thêm vào cuối file, tab tắt bằng `#` thì không thêm lại; `#` tắt, `!` chạy lại; batch ghi trạng thái cuối dòng, chạy tiếp ca dở, bỏ qua màn xong); tokens.py = token Claude Code đã dùng
                            report_gen.py + build_report.py + report_prompt.md = viết báo cáo sau mỗi màn bằng `claude -p` (Claude chạy ngầm), đo token thật

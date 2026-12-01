@@ -1002,7 +1002,10 @@ def find_job(cfg: dict, ticket: str):
     """Job của ticket: khối trong config.json (ưu tiên), nếu không có thì tự tìm theo quy ước screens/<ticket>/test_hserp<số>.py."""
     for j in cfg.get("jobs", []):
         if j["name"] == ticket:
-            return j
+            # job khai trong config mà file script không còn (vd nhánh chưa có màn nào) -> coi như chưa có script để batch sinh
+            if os.path.isfile(os.path.join(HERE, j["script"])):
+                return j
+            break
     m = re.fullmatch(r"HSERP-(\d+)", ticket)
     if m:
         rel = f"screens/{ticket}/test_hserp{m.group(1)}.py"

@@ -1,6 +1,6 @@
 """Bằng chứng theo từng ca: mỗi ca một video + ảnh đặt tên theo Test case ID, có con trỏ chuột và khung đỏ quanh phần tử vừa thao tác.
 
-Dùng trong script test (xem screens/HSERP-1128/test_hserp1128.py làm mẫu):
+Dùng trong script test (xem screens/_mau/test_mau_hserp1128.py làm mẫu):
 
     from evidence import Recorder, install_locator_patch
     rec = Recorder(browser, run_dir, base_url, token_key="tmsiws.at", creds=creds)
@@ -219,7 +219,7 @@ class Recorder:
 
 
 class PerCase:
-    """Lớp mỏng để NỐI bằng chứng theo ca vào một script test chỉ bằng vài dòng (mẫu: screens/HSERP-1128/test_hserp1128.py).
+    """Lớp mỏng để NỐI bằng chứng theo ca vào một script test chỉ bằng vài dòng (mẫu: screens/_mau/test_mau_hserp1128.py).
 
         _pc = PerCase(args.evidence, _results)                              # args.evidence: "full" (mặc định) | "per-case"
         context = browser.new_context(..., **_pc.video_kwargs(SSDIR))       # per-case: không quay video cả màn

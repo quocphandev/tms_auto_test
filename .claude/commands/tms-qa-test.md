@@ -39,7 +39,7 @@ Chỉ **số ticket là bắt buộc**. Các phần còn lại truyền theo th�
 ## Các bước
 
 1. **Đọc testcase từ Sheet.** Lấy danh sách tab, đọc tab của ticket. Dòng tiêu đề là dòng chứa `Test case ID` hoặc `TC ID` (không cố định dòng: tab 1128 ở dòng 7). Cột thường gặp: `Test case ID · Test Scenario · Step · Expected Result · Role · Round 1 · Round 2 · Actual Result · Evidence · Note`. Lọc đúng ticket.
-   Đọc xong **lưu snapshot** vào `screens/<ticket>/evidence/testcases.json` (`{ticket, tab, iws, title, cases: [{id, title, expected, note}]}`, xem mẫu HSERP-1128) để batch/Claude chạy ngầm có kỳ vọng làm căn cứ khi viết báo cáo.
+   Đọc xong **lưu snapshot** vào `screens/<ticket>/evidence/testcases.json` (`{ticket, tab, iws, title, cases: [{id, title, expected, note}]}`, xem mẫu `screens/_mau/testcases_mau.json`) để batch/Claude chạy ngầm có kỳ vọng làm căn cứ khi viết báo cáo.
 2. **Đọc Jira** (`HSERP-xxxx`): mô tả và **toàn bộ comment**, vì quy tắc chốt thường nằm trong comment của PM. Kết quả lớn thì lưu file và trích bằng `python -X utf8`.
 3. **Đọc Figma** (nếu có). **Kiểm tra node đúng màn của ticket trước khi dùng** (đã từng nhận node của màn khác: `660:23369` là 팀 현황, không phải 회의 후속조치). Figma MCP có giới hạn lượt gọi; hết lượt thì ghi rõ "chưa đối chiếu Figma", không suy đoán.
 4. **Chọn cách chạy:**
@@ -48,17 +48,17 @@ Chỉ **số ticket là bắt buộc**. Các phần còn lại truyền theo th�
    ```
    cd screens/HSERP-<số> && python test_hserp<số>.py                  # tự đăng nhập bằng .env (thêm --account TRANG để đổi tài khoản)
    ```
-5. **Chạy từng ca, xác minh bằng API/DOM.** Cần nhiều vai trò thì quan sát từng tài khoản (xem `test_hserp1128_roles.py`).
+5. **Chạy từng ca, xác minh bằng API/DOM.** Cần nhiều vai trò thì quan sát từng tài khoản (mẫu: `screens/HSERP-1128/test_hserp1128_roles.py` trên nhánh `main`).
 6. **Lưu bằng chứng** đúng cấu trúc (xem `docs/CAU_TRUC_THU_MUC.md`):
    `screens/<ticket>/evidence/runs/YYYY-MM-DD_HHMM_<loại>/{screenshots,video,data,trace,report}/`. Lần chạy hỏng/thử nghiệm chuyển vào `_superseded/`.
-7. **Soạn báo cáo nháp** vào `report/` của lần chạy (mẫu: `screens/HSERP-1128/make_report.py`; mẫu cũ HSERP-1118: `https://claude.ai/artifact/1MdfDwtywFaJYbQ839XdJX`). Khung báo cáo: tiêu đề + phạm vi · meta (Jira, Epic, Figma, tài khoản, người test) · 4 ô tổng quan · bảng tóm tắt · chi tiết từng ca (thực tế, ghi chú nguồn, ảnh, video) · kiểm tra thêm · dữ liệu đã tạo và câu hỏi cho PM.
+7. **Soạn báo cáo nháp** vào `report/` của lần chạy (mẫu: `batch/build_report.py`, hoặc `screens/HSERP-1128/make_report.py` trên nhánh `main`; mẫu cũ HSERP-1118: `https://claude.ai/artifact/1MdfDwtywFaJYbQ839XdJX`). Khung báo cáo: tiêu đề + phạm vi · meta (Jira, Epic, Figma, tài khoản, người test) · 4 ô tổng quan · bảng tóm tắt · chi tiết từng ca (thực tế, ghi chú nguồn, ảnh, video) · kiểm tra thêm · dữ liệu đã tạo và câu hỏi cho PM.
 8. **Dừng lại cho người dùng duyệt.** Chỉ sau khi duyệt mới: publish báo cáo (video >15 MB phải nén hoặc cắt theo ca), ghi cột `Round N` trong Sheet, soạn comment Jira (luôn nháp trước).
 
 ## Lưu ý hay gặp
 
 - **Dữ liệu thiếu** (không có cuộc họp 8 người, không có task trễ hạn...) → ghi rõ ca nào chưa kiểm được và vì sao, đừng báo `통과`.
 - **Số liệu lệch giữa các tài khoản/thẻ tóm tắt** → ghi `기준 확인` kèm số liệu, đừng tự kết luận lỗi.
-- Bảng của app là `div` dạng CSS grid, không phải `<table>`; dropdown không có `role=option`; bộ chọn tuần có nút `적용`. Selector dò sẵn trong `test_hserp1128.py`.
+- Bảng của app là `div` dạng CSS grid, không phải `<table>`; dropdown không có `role=option`; bộ chọn tuần có nút `적용`. Selector dò sẵn trong `screens/_mau/test_mau_hserp1128.py`.
 - Trên Windows đặt `PYTHONIOENCODING=utf-8` (hoặc `python -X utf8`) khi in tiếng Hàn/Việt.
 - OneDrive có thể có hai thư mục `Tài liệu` (lỗi mã hoá); tạo file bằng Bash/python và kiểm tra file nằm đúng thư mục dự án.
 

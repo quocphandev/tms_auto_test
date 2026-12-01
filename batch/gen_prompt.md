@@ -4,7 +4,7 @@ Bạn đang chạy ngầm trong batch TMS QA (`claude -p`, không có người t
 1. `CLAUDE.md` (quy tắc dự án).
 2. `.claude/commands/tms-new-ticket.md`, đặc biệt mục **"Chế độ batch"** (quy tắc chính của lượt này).
 3. `.claude/agents/tms-script-writer.md` (cách viết script, ba trạng thái, "hợp đồng" với batch) và tự áp dụng như chính bạn là agent đó — **đặc biệt mục "Chống PASS giả" và "Mỗi ca một kết quả"**.
-4. Khung chung `common/tms_runner.py` và script mẫu `screens/HSERP-1128/test_hserp1128.py`: script mới chỉ gồm phần riêng của màn + `R = Runner(...)` + `R.main(CASES, open_screen)` (Runner đã lo `--list-cases`, `--evidence per-case`, đăng nhập, kết quả). Không chép lại các hàm khung, không bịa khung mới.
+4. Khung chung `common/tms_runner.py` và script mẫu `screens/_mau/test_mau_hserp1128.py`: script mới chỉ gồm phần riêng của màn + `R = Runner(...)` + `R.main(CASES, open_screen)` (Runner đã lo `--list-cases`, `--evidence per-case`, đăng nhập, kết quả). Không chép lại các hàm khung, không bịa khung mới.
 
 Đầu vào:
 - Testcase: `{{TESTCASES}}` (đọc từ Sheet; trường `step`, `expected`, `note`, `role`, `type`, và cờ `unclear` ở ca chưa rõ).

@@ -11,11 +11,11 @@ Mặc định **chỉ đọc**: không dùng `--allow-create`, không tạo dữ
 ## Các bước
 
 1. **Xác định ticket.** Cần số ticket. Chưa có mã IWS hoặc tên tab thì tra: tab Sheet có tên chứa số ticket (vd `HSERP- 1128 (011)`). Nếu `screens/HSERP-<số>/` đã có script thì **dừng và hỏi** (không ghi đè).
-2. **Đọc testcase** như `/tms-qa-test` bước 1-3 (Sheet mặc định trong `CLAUDE.md`, header là dòng chứa `Test case ID`; Jira gồm toàn bộ comment; Figma nếu có, kiểm node đúng màn). Lưu snapshot `screens/HSERP-<số>/evidence/testcases.json` theo mẫu của HSERP-1128.
+2. **Đọc testcase** như `/tms-qa-test` bước 1-3 (Sheet mặc định trong `CLAUDE.md`, header là dòng chứa `Test case ID`; Jira gồm toàn bộ comment; Figma nếu có, kiểm node đúng màn). Lưu snapshot `screens/HSERP-<số>/evidence/testcases.json` theo mẫu `screens/_mau/testcases_mau.json`.
 3. **Phân loại từng ca:** tự động được (chỉ đọc) · cần ghi dữ liệu · cần nhiều tài khoản/quyền · cần xem bằng mắt/đổi giờ máy · thiếu dữ liệu. Trình bày bảng phân loại cho người dùng **và chờ xác nhận** trước khi viết script. Chỉ nhóm đầu vào danh sách `auto`; còn lại vào `manual` kèm lý do.
-4. **Tạo khung** (có thể giao cho agent `tms-script-writer`, đã biết quy ước ba trạng thái và hợp đồng batch; dùng khung chung `common/tms_runner.py` theo đúng hình dạng `screens/HSERP-1128/test_hserp1128.py`, không chép lại hàm khung, không tự bịa khung mới):
+4. **Tạo khung** (có thể giao cho agent `tms-script-writer`, đã biết quy ước ba trạng thái và hợp đồng batch; dùng khung chung `common/tms_runner.py` theo đúng hình dạng `screens/_mau/test_mau_hserp1128.py`, không chép lại hàm khung, không tự bịa khung mới):
    - `screens/HSERP-<số>/test_hserp<số>.py` (sửa docstring: ticket, màn, nguồn Sheet/tab/Figma, PHẠM VI; đổi `MENU_GROUP`, `MENU_LABEL`, danh sách ca, `MANUAL_CASES`). Giữ phần `sys.path` trỏ `common/` và `import tms_auth`.
-   - `screens/HSERP-<số>/evidence/README.md` (theo mẫu HSERP-1128).
+   - `screens/HSERP-<số>/evidence/README.md` (ngắn: ticket, tab Sheet, lần chạy nào là chính thức).
    - Thư mục `evidence/runs/` tạo khi script chạy lần đầu.
 5. **Kiểm "hợp đồng" với batch** trước khi coi là xong (bảng đầy đủ ở `QUY_TRINH_BATCH.md` mục 6):
    - Nhận `--headless`, `--account`, `--manual-login`, `--cases`; có `--list-cases` (in JSON `{"auto": [...], "manual": [...]}` rồi thoát, không mở trình duyệt).
@@ -36,7 +36,7 @@ Mặc định **chỉ đọc**: không dùng `--allow-create`, không tạo dữ
 
 Dùng khi batch tự sinh script cho một tab trong `batch/KE_HOACH_CHAY.txt` chưa có script. Mọi quy tắc ở trên vẫn áp dụng, **trừ** những điểm sau:
 
-0. **(Cập nhật 2026-11-30) Không hỏi người dùng, ca không giải quyết được thì SKIP.** Mục 3 dưới đây (hỏi qua Slack) chỉ áp dụng khi `batch/config.json` -> `gen.ask_questions=true`; mặc định tắt: ca chưa rõ thì tra Jira/Figma (nếu `gen.mcp.enabled` và connector đã đăng nhập; chỉ tool ĐỌC, tuyệt đối không tạo/sửa/comment Jira) theo thứ tự PM > Sheet > Jira > Figma, ghi nguồn vào `basis`; vẫn không đủ hoặc ca BLOCKED sau khi đã dò thì `"status": "skip"` + `reason` ngắn trong `gen/cases.json`. Script sinh ra phải hỗ trợ `--evidence per-case` như `test_hserp1128.py`.
+0. **(Cập nhật 2026-11-30) Không hỏi người dùng, ca không giải quyết được thì SKIP.** Mục 3 dưới đây (hỏi qua Slack) chỉ áp dụng khi `batch/config.json` -> `gen.ask_questions=true`; mặc định tắt: ca chưa rõ thì tra Jira/Figma (nếu `gen.mcp.enabled` và connector đã đăng nhập; chỉ tool ĐỌC, tuyệt đối không tạo/sửa/comment Jira) theo thứ tự PM > Sheet > Jira > Figma, ghi nguồn vào `basis`; vẫn không đủ hoặc ca BLOCKED sau khi đã dò thì `"status": "skip"` + `reason` ngắn trong `gen/cases.json`. Script sinh ra phải hỗ trợ `--evidence per-case` như `screens/_mau/test_mau_hserp1128.py`.
 1. **Đầu vào chính là `testcases.json`** (Jira/Figma chỉ qua MCP chỉ-đọc nếu được bật; không dùng connector khác). Đầu vào duy nhất là `screens/HSERP-<số>/evidence/testcases.json` do `batch/sheet_sync.py` đọc từ Sheet (có `step`, `expected`, `note`, `role`, `type` của từng ca). Ca nào cần quy tắc từ comment PM/Figma mà Sheet không đủ thì **hỏi** (mục 3) hoặc ghi `기준 확인` (cần xác nhận tiêu chí) trong `note` của ca, không tự kết luận.
 2. **Làm lần lượt TỪNG CA** theo thứ tự trong `testcases.json`: phân loại → nếu tự động được (chỉ đọc) thì viết hàm của ca → chạy thử riêng ca đó (`python -X utf8 screens/HSERP-<số>/test_hserp<số>.py --cases <mã> --headless`, chạy từ thư mục gốc) → ghi kết quả vào `gen/cases.json` → sang ca tiếp theo. Không có bước "chờ người dùng xác nhận phân loại": phân loại thận trọng, ca nào không chắc chỉ đọc được thì để `manual` kèm lý do.
 3. **Tự giải quyết trước, chỉ hỏi khi thật sự bắt buộc.** Mục tiêu: lượt batch làm được như khi người dùng chạy `/tms-qa-test` — tự dò giao diện, tự quyết, không hỏi những điều tự lấy được.
@@ -60,6 +60,6 @@ Dùng khi batch tự sinh script cho một tab trong `batch/KE_HOACH_CHAY.txt` c
 
 ## Lưu ý hay gặp
 
-- Bảng của app là `div` dạng CSS grid, không phải `<table>`; dropdown không có `role=option`; bộ chọn tuần có nút `적용`. Selector dò sẵn trong `test_hserp1128.py`.
+- Bảng của app là `div` dạng CSS grid, không phải `<table>`; dropdown không có `role=option`; bộ chọn tuần có nút `적용`. Selector dò sẵn trong `screens/_mau/test_mau_hserp1128.py`.
 - Trên Windows dùng `python -X utf8` khi in tiếng Hàn/Việt. OneDrive có thể có hai thư mục `Tài liệu` (lỗi mã hoá); tạo file bằng Bash/python và kiểm tra file nằm đúng thư mục dự án.
 - Song ngữ: tiếng Hàn trước, giải nghĩa tiếng Việt trong ngoặc ở lần dùng đầu.

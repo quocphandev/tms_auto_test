@@ -14,7 +14,7 @@ Chỉ đọc. Không dùng `--allow-create`. Không đọc/in `.env`. **Không �
 2. **Đọc nguồn tiêu chí** theo thứ tự ưu tiên: comment Jira đã chốt của PM > cột `Expected Result` / `판정 근거` trong Sheet (`screens/<ticket>/evidence/testcases.json` hoặc đọc lại tab) > mô tả Jira > Figma. Ghi nguồn khi kết luận.
 3. **Xem bằng chứng:** ảnh của ca (`screenshots/C<mã>_*.png`) ở lượt này và lượt trước (so sánh), video tại mốc `video_start_s` của ca trong `results.json` nếu cần.
 4. **Chạy lại đúng ca** (chỉ đọc): `cd screens/<ticket> && python -X utf8 test_hserp<số>.py --cases <mã> [--account TRANG]`. Lần chạy thử chuyển vào `evidence/_superseded/` nếu không phải lần chính thức. Chạy lại tối đa **3 lần** liên tiếp cho cùng một kiểm tra; fail cả 3 thì dừng và hỏi.
-5. **Xác minh độc lập:** kiểm bằng API/DOM của chính trang (vd `/api/...`), không chỉ tin ảnh. Cần vai trò khác thì dùng tài khoản khác trong `.env` (xem `test_hserp1128_roles.py`).
+5. **Xác minh độc lập:** kiểm bằng API/DOM của chính trang (vd `/api/...`), không chỉ tin ảnh. Cần vai trò khác thì dùng tài khoản khác trong `.env` (mẫu: `screens/HSERP-1128/test_hserp1128_roles.py` trên nhánh `main`).
 6. **Phân loại kết luận:**
    - **Lỗi sản phẩm (`실패`)**: sai so với đặc tả đã chốt, tái hiện được.
    - **Lỗi script/selector (`차단`)**: màn đúng nhưng script không tìm thấy; đề xuất sửa selector, không báo là bug.
