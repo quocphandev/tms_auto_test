@@ -1,62 +1,44 @@
 """HSERP-1133 — 회의록 관리 / Quản lý biên bản họp (TMS/IWS, IWS-TMS-016) — script test tự động.
 
-Sinh từ testcase: Google Sheet `Copy of TMS_TESTCASE_HOANG HIEN`, tab `HSERP- 1133 (016)`
-(TC_MTG_001 … TC_MTG_043). Khung giống `test_hserp1132.py` / `test_hserp1120.py`
-(đăng nhập thủ công, record(), tiền tố [QA-AI], results.json + trace.zip).
+Sinh từ testcase: Google Sheet `TMS_TESTCASE_HOANG HIEN`, tab `HSERP- 1133 (016)` (TC_MTG_001 … TC_MTG_043).
+Khung chung (đăng nhập tự động bằng .env + đăng nhập lại, record, ảnh, video, results.json/progress.json,
+--list-cases, --evidence per-case…) ở common/tms_runner.py; file này chỉ có phần riêng của màn.
+Runner mở lại màn danh sách trước MỖI ca (open_screen), nên mỗi hàm ca tự đứng được (ca form tự bấm '+ 회의록 작성').
 
 PHẠM VI — đọc trước khi tin kết quả
-- Tự động, chỉ đọc, không lưu gì (luôn chạy):
+- Tự động, chỉ đọc (luôn chạy):
     001, 002, 003, 010, 013, 014 (danh sách / bộ lọc / mở form mới)
-    015, 016, 017, 018, 019, 020 (kiểm UI + giới hạn nhập trên form "회의록 작성", KHÔNG bấm lưu thật —
-    riêng 016 có bấm 저장 với tên trống để xem có bị chặn không; nếu app lỡ lưu bản ghi trống, ca FAIL)
-- Tự động, CÓ ghi dữ liệu (chỉ khi --allow-create): 039 (임시저장 một biên bản [QA-AI] -> trạng thái 작성중)
-- Không tự động (in SKIP + lý do): 004-008, 042, 043 (cần nhiều tài khoản / PENDING), 009, 011, 012 (spec/UI
-  chưa chốt), 021-038, 040, 041 (cần chọn người, popup báo cáo, nhiệm vụ, tệp, bình luận…).
-- Bản chạy tay Round 1 của sheet đã ghi TC_MTG_001 = FAIL ("Thiếu phần search theo tuần"). Script kiểm có
-  bộ chọn tuần hay không bằng text — nếu app đã sửa, ca sẽ PASS; nếu vẫn thiếu thì FAIL đúng như sheet.
-- Selector chỉ dựa trên nhãn tiếng Hàn trong testcase, CHƯA đối chiếu DOM thật; chưa có API. Lỗi selector =>
-  BLOCKED (không phải FAIL). Lần đầu nên chạy `--cases 001` để dò.
+    015, 017, 018, 019, 020 (UI + giới hạn nhập trên form "회의록 작성", KHÔNG bấm lưu)
+- Tự động, chỉ chạy khi có --allow-create (write):
+    016 (bấm 저장 với tên trống để xem có bị chặn không — nếu app không chặn sẽ sinh biên bản KHÔNG có tiền tố [QA-AI])
+    039 (임시저장 một biên bản [QA-AI] -> trạng thái 작성중). Biên bản đã tạo ghi vào results.json -> "created_minutes".
+- Không tự động (SKIP + lý do): 004-008, 042, 043 (cần nhiều tài khoản / PENDING), 009, 011, 012 (spec/UI chưa chốt),
+  021-038, 040, 041 (cần chọn người, popup báo cáo, nhiệm vụ, tệp, bình luận…).
+- Bản chạy tay Round 1 của sheet đã ghi TC_MTG_001 = FAIL ("Thiếu phần search theo tuần"). Script kiểm có bộ chọn
+  tuần hay không bằng text — nếu app đã sửa, ca sẽ PASS; nếu vẫn thiếu thì FAIL đúng như sheet.
+- CHỐNG PASS GIẢ: không đọc được dữ liệu / rỗng / None => BLOCKED, không PASS. Ngày tính theo KST ngày chạy.
+- Selector dựa trên nhãn tiếng Hàn trong testcase, CHƯA đối chiếu đủ DOM thật (bảng đọc bằng thead/tbody/[role=row];
+  màn 1128 cùng app dùng CSS grid bằng div). Lỗi selector => BLOCKED (không phải FAIL).
 
-ĐĂNG NHẬP: script KHÔNG nhập mật khẩu; mở trình duyệt có giao diện và chờ bạn tự đăng nhập.
-
-CÁCH CHẠY (từ thư mục screens/HSERP-1133/)
-    python test_hserp1133.py
-    python test_hserp1133.py --allow-create          # thêm 039 (tạo biên bản [QA-AI] ở trạng thái 작성중)
-    python test_hserp1133.py --cases 001,015
-    python test_hserp1133.py --path /<route>         # nếu biết route trực tiếp
-
-KẾT QUẢ: evidence/auto_YYYYMMDD_HHMM/ -> *.png, results.json, trace.zip
+CÁCH CHẠY (từ thư mục gốc dự án)
+    python -X utf8 screens/HSERP-1133/test_hserp1133.py [--cases 001,015] [--account TRANG] [--headless]
+                                                        [--evidence per-case] [--manual-login] [--path /route]
+                                                        [--allow-create]
+KẾT QUẢ: screens/HSERP-1133/evidence/runs/YYYY-MM-DD_HHMM_auto/{screenshots,video,data,trace,report}/
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import os
 import re
 import sys
-import time
-from collections import Counter
-from datetime import datetime, timedelta, timezone
 
-from playwright.sync_api import Page, sync_playwright
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "common"))
+from tms_runner import (DATE_RE, QA_PREFIX, Runner, mark_existing, new_text, now_kst,  # noqa: E402
+                        open_dropdown_options, open_menu, open_route, pick_option, settle, total_count, worst)
 
-import sys as _sys, os as _os; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), "common"))  # thư mục common/
-import tms_auth  # đăng nhập tự động bằng .env (xem tms_auth.py)
-
-try:  # URL web TMS lấy từ .env (TMS_BASE_URL) qua common/tms_config.py; thiếu thì dùng giá trị mặc định
-    import os as _o, sys as _s
-    _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__)))), "common"))
-    from tms_config import load as _load_cfg
-    BASE = _load_cfg()["base_url"]
-except Exception:  # noqa: BLE001
-    BASE = "https://d36zje9iki0bfb.cloudfront.net"
-KST = timezone(timedelta(hours=9))
-QA_PREFIX = "[QA-AI]"
-TOKEN_KEY = "tmsiws.at"
 MENU_GROUP = "보고 / 회의"
 MENU_LABEL = "회의록 관리"
-DATE_RE = re.compile(r"\d{4}\.\d{2}\.\d{2}")
 
 MANUAL_CASES = {
     "004": ("Chỉ hiện biên bản mình có vai trò + chặn URL trực tiếp", "PENDING — ma trận quyền chưa xong"),
@@ -85,103 +67,21 @@ MANUAL_CASES = {
     "043": ("Quyền xóa biên bản", "PENDING + cần 2 vai trò; sheet hỏi có cho xóa không"),
 }
 
-sys.stdout.reconfigure(encoding="utf-8")
-
-_results: list[dict] = []
-_created: list[str] = []
-_ctx: dict = {}
-SSDIR = ""
+R = Runner("HSERP-1133", prefix="TC_MTG_", file=__file__, title="회의록 관리", manual=MANUAL_CASES)
+record, ss = R.record, R.ss
 
 
-# ---------------------------------------------------------------- helpers
+# ---------------------------------------------------------------- phần riêng của màn
 
-def record(tc: str, name: str, status: str, **details):
-    mark = {"PASS": "✓", "FAIL": "✗", "BLOCKED": "■", "SKIP": "·"}.get(status, "?")
-    print(f"  {mark} TC_MTG_{tc} [{status}] {name}", details or "")
-    _results.append({"tc": f"TC_MTG_{tc}", "name": name, "status": status, **details})
-
-
-def ss(page: Page, name: str):
-    try:
-        page.screenshot(path=f"{SSDIR}/{name}.png", full_page=True)
-        print(f"    [ss] {name}.png")
-    except Exception as e:
-        print(f"    [ss-err] {name}: {e}")
+def open_screen(page, args) -> bool:
+    """Mỗi ca bắt đầu từ danh sách biên bản: route nếu có --path, không thì bấm menu."""
+    if args.path:
+        return open_route(page, args.path, MENU_LABEL)
+    return open_menu(page, MENU_GROUP, MENU_LABEL)
 
 
-def now_kst() -> datetime:
-    return datetime.now(KST)
-
-
-def api(page: Page, method: str, path: str, body=None) -> dict:
-    return page.evaluate(
-        """async ([method, path, body, key]) => {
-            let tok = sessionStorage.getItem(key) || '';
-            try { const j = JSON.parse(tok); tok = j.accessToken || j.token || j.value || tok; } catch (e) {}
-            const opt = { method, headers: { 'Authorization': 'Bearer ' + tok } };
-            if (body !== null) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-            const r = await fetch(path, opt);
-            let data = null; const txt = await r.text();
-            try { data = JSON.parse(txt); } catch (e) { data = txt; }
-            return { status: r.status, data };
-        }""",
-        [method, path, body, TOKEN_KEY],
-    )
-
-
-def settle(page: Page, ms: int = 1500):
-    try:
-        page.wait_for_load_state("networkidle", timeout=15000)
-    except Exception:
-        pass
-    page.wait_for_timeout(ms)  # SPA không có tín hiệu "render xong" ổn định
-
-
-def wait_for_login(page: Page, timeout_s: int, creds: tuple[str, str] | None = None) -> dict | None:
-    page.goto(BASE + "/my-task", wait_until="domcontentloaded")
-    if creds:
-        tms_auth.auto_login(page, creds)
-    print(f"\n>>> Hãy ĐĂNG NHẬP trong cửa sổ trình duyệt vừa mở (chờ tối đa {timeout_s}s).")
-    print(">>> Script không nhập mật khẩu. Đăng nhập xong nó tự chạy tiếp.\n")
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        try:
-            has = page.evaluate(f"() => !!sessionStorage.getItem('{TOKEN_KEY}')")
-        except Exception:
-            has = False
-        if has:
-            r = api(page, "GET", "/api/auth/login", None)
-            if r["status"] == 200:
-                d = r["data"]
-                d = d.get("data") if isinstance(d, dict) and "data" in d else d
-                return d if isinstance(d, dict) else {"raw": d}
-        page.wait_for_timeout(2000)  # vòng chờ người dùng
-    ss(page, "00_login_timeout")
-    return None
-
-
-def open_list(page: Page, direct_path: str = "") -> bool:
-    if direct_path:
-        page.goto(BASE + direct_path, wait_until="domcontentloaded")
-        settle(page)
-        return page.get_by_text(MENU_LABEL).count() > 0
-    try:
-        page.goto(BASE + "/my-task", wait_until="domcontentloaded")
-        settle(page, 800)
-        leaf = page.get_by_text(MENU_LABEL, exact=False).first
-        if leaf.count() == 0 or not leaf.is_visible():
-            grp = page.get_by_text(re.compile(r"보고\s*/\s*회의")).first
-            if grp.count():
-                grp.click()
-                page.wait_for_timeout(500)
-        page.get_by_text(MENU_LABEL, exact=False).first.click()
-        settle(page)
-        return True
-    except Exception:
-        return False
-
-
-def table_data(page: Page) -> dict:
+def table_data(page) -> dict:
+    """Bản nháp: đọc bảng theo thead/tbody/[role=row] (CHƯA đối chiếu DOM thật)."""
     return page.evaluate("""() => {
         const hs = [...document.querySelectorAll('thead th,[role=columnheader]')].map(e => e.innerText.trim());
         const rows = [...document.querySelectorAll('tbody tr,[role=row]')]
@@ -198,12 +98,8 @@ def col(td: dict, name: str) -> int:
     return -1
 
 
-def total_count(page: Page):
-    m = re.search(r"총\s*([\d,]+)\s*건", page.inner_text("body"))
-    return int(m.group(1).replace(",", "")) if m else None
-
-
 def field(scope, label: str):
+    """Tìm input/textarea gắn với nhãn tiếng Hàn: label liên kết -> placeholder -> phần tử kề nhãn."""
     cands = [
         scope.get_by_label(re.compile(re.escape(label))),
         scope.get_by_placeholder(re.compile(re.escape(label))),
@@ -214,31 +110,39 @@ def field(scope, label: str):
         try:
             if c.count() > 0:
                 return c.first
-        except Exception:
+        except Exception:  # noqa: BLE001
             continue
     return None
 
 
 def type_len(loc, n: int) -> int:
+    """Gõ n ký tự rồi trả độ dài giá trị thực tế (kiểm giới hạn nhập)."""
     loc.click()
     loc.fill("")
     loc.fill("가" * n)
     return len(loc.input_value())
 
 
-def open_dropdown_options(page: Page, label: str) -> list[str]:
+def open_new_form(page) -> bool:
+    """Từ danh sách bấm '+ 회의록 작성'; True nếu thấy form soạn (có nút 임시저장)."""
     try:
-        page.get_by_text(label, exact=False).first.click()
-        page.wait_for_timeout(500)
-        opts = page.get_by_role("option").all_inner_texts()
-        return [o.strip() for o in opts if o.strip()]
-    except Exception:
-        return []
+        page.get_by_role("button", name=re.compile("회의록 작성")).first.click()
+        settle(page)
+        return page.get_by_text("임시저장").count() > 0
+    except Exception:  # noqa: BLE001
+        return False
 
 
-# ---------------------------------------------------------------- cases (danh sách, chỉ đọc)
+def click_search(page) -> None:
+    btn = page.get_by_role("button", name=re.compile(r"^\s*조회\s*$"))
+    if btn.count():
+        btn.first.click()
+    settle(page)
 
-def c001(page: Page, ctx: dict):
+
+# ---------------------------------------------------------------- ca danh sách (chỉ đọc)
+
+def c001(page, ctx):
     body = page.inner_text("body")
     ss(page, "C001_01_list")
     need = ["회의록 관리", "작성자", "작성 상태", "회의록 작성"]
@@ -258,307 +162,264 @@ def c001(page: Page, ctx: dict):
                 "week_selector_found=False hãy xem ảnh C001_01 trước khi kết luận")
 
 
-def c002(page: Page, ctx: dict):
+def c002(page, ctx):
     td = table_data(page)
+    if not td["hs"]:
+        return record("002", "Tiêu đề cột", "BLOCKED", reason="không đọc được thead/columnheader")
     cols = ["회의명", "회의 일자", "작성자", "참석자", "작성 상태", "지시사항 수", "연결 업무 수"]
     miss = [c for c in cols if col(td, c) < 0]
     btn = page.get_by_role("button", name=re.compile("미리보기")).count() > 0 or page.get_by_text("미리보기").count() > 0
-    if not td["hs"]:
-        return record("002", "Tiêu đề cột", "BLOCKED", reason="không đọc được thead/columnheader")
     record("002", "7 cột + nút 미리보기", "PASS" if not miss and btn else "FAIL",
            headers=td["hs"], missing=miss, preview_button=btn)
 
 
-def c003(page: Page, ctx: dict):
-    m = page.get_by_text(re.compile(r"\S+\s외\s*\d+명")).first
-    if m.count() == 0:
+def c003(page, ctx):
+    """Hover '{Tên} 외 N명' -> Tooltip MỚI hiện ra có tiêu đề '참석자 {n}명' với n = 1 + N."""
+    pat = re.compile(r"(\S+)\s외\s*(\d+)명")
+    m = pat.search(page.inner_text("body"))
+    if not m:
         return record("003", "Tooltip người tham dự", "BLOCKED", reason="không có dòng 'X 외 N명'")
-    m.hover()
-    page.wait_for_timeout(700)  # tooltip có độ trễ
+    expected_n = int(m.group(2)) + 1
+    mark_existing(page)
+    page.get_by_text(pat).first.hover()
+    page.wait_for_timeout(800)  # tooltip có độ trễ
+    txt = new_text(page)
     ss(page, "C003_01_tooltip")
-    tip = page.locator("[role='tooltip'], [class*='tooltip'], [class*='Tooltip']")
-    txt = " ".join(tip.all_inner_texts()) if tip.count() else ""
-    record("003", "Hover cột 참석자 -> Tooltip '참석자 {n}명'", "PASS" if re.search(r"참석자\s*\d+명", txt) else "FAIL",
-           tooltip_text=txt[:120], note="Avatar + 'Tên (tổ chức)' xem ảnh C003_01")
+    if not txt:
+        return record("003", "Tooltip người tham dự", "BLOCKED", text=m.group(0),
+                      reason="không có nội dung mới hiện ra sau hover (tooltip không hiện hoặc hover trượt) — xem ảnh")
+    flat = txt.replace(" | ", " ")
+    h = re.search(r"참석자\s*(\d+)명", flat)
+    ok = bool(h) and int(h.group(1)) == expected_n
+    record("003", "Hover cột 참석자 -> Tooltip '참석자 {n}명' (n = 1 + N)", "PASS" if ok else "FAIL",
+           text=m.group(0), expected_people=expected_n, title_found=h.group(0) if h else "", tooltip_text=txt[:160],
+           note="Avatar + 'Tên (tổ chức)' xem ảnh C003_01. Nếu tooltip ghi '참석자 (n)명' (có ngoặc) thì ca FAIL theo "
+                "đúng chữ spec — 기준 확인 với PM")
 
 
-def c010(page: Page, ctx: dict):
+def c010(page, ctx):
     box = page.get_by_placeholder(re.compile("회의명"))
     if box.count() == 0:
         return record("010", "Tìm theo tên họp", "BLOCKED", reason="không thấy ô 회의명 검색")
     before = total_count(page)
     box.first.fill("ZZ_QA_AI_KHONG_TON_TAI_9876")
     box.first.press("Enter")
-    settle(page, 1200)
+    settle(page, 800)
     none_cnt = total_count(page)
     ss(page, "C010_01_no_match")
     box.first.fill("")
     box.first.press("Enter")
-    settle(page, 1200)
-    record("010", "Tìm tên không khớp -> 0; xoá -> trở lại", "PASS" if none_cnt == 0 and total_count(page) == before else "FAIL",
-           before=before, no_match=none_cnt, after_clear=total_count(page),
+    settle(page, 800)
+    after = total_count(page)
+    if before is None or none_cnt is None or after is None:  # None == None sẽ thành PASS giả
+        return record("010", "Tìm theo tên họp", "BLOCKED", reason="không đọc được '총 N건'",
+                      before=before, no_match=none_cnt, after_clear=after)
+    record("010", "Tìm tên không khớp -> 0; xoá -> trở lại", "PASS" if none_cnt == 0 and after == before else "FAIL",
+           before=before, no_match=none_cnt, after_clear=after,
            note="Tìm theo người soạn/tham dự/tham chiếu: Figma chỉ ghi '회의명 검색' → chờ PM, ca này chỉ kiểm tên họp")
 
 
-def c013(page: Page, ctx: dict):
+def c013(page, ctx):
+    """Lọc 작성 상태: chọn lần lượt 작성중 / 작성완료 -> chỉ hiện biên bản đúng trạng thái. Dropdown của app không dùng
+    role=option -> open_dropdown_options/pick_option; mỗi giá trị mở lại màn (nút dropdown đổi tên sau khi chọn)."""
     opts = open_dropdown_options(page, "작성 상태")
     ss(page, "C013_01_status_dropdown")
-    want = [v for v in ("작성중", "작성완료") if any(v in o for o in opts)]
-    if not want:
+    targets = {v: next((o for o in opts if v in o), None) for v in ("작성중", "작성완료")}
+    missing_opts = [v for v, o in targets.items() if o is None]
+    targets = {v: o for v, o in targets.items() if o}
+    if not targets:
         page.keyboard.press("Escape")
-        return record("013", "Bộ lọc 작성 상태", "BLOCKED", reason="không mở được dropdown / không thấy option", options=opts)
-    bad = {}
-    for v in want:
+        return record("013", "Bộ lọc 작성 상태", "BLOCKED", reason="không mở được dropdown / không thấy 작성중, 작성완료",
+                      options=opts[:20])
+    bad, counts = {}, {}
+    for i, (v, o) in enumerate(targets.items()):
         try:
-            page.get_by_role("option", name=re.compile(v)).first.click()
-            settle(page, 1000)
+            if i > 0:
+                if not open_screen(page, ctx["args"]) or not open_dropdown_options(page, "작성 상태"):
+                    bad[v] = "không mở lại được màn/dropdown"
+                    continue
+            pick_option(page, o)
+            click_search(page)
             td = table_data(page)
             ci = col(td, "작성 상태")
-            vals = {r[ci] for r in td["rows"] if ci >= 0 and len(r) > ci}
-            if vals - {v}:
-                bad[v] = sorted(vals)
-            open_dropdown_options(page, "작성 상태")  # mở lại cho vòng sau
-        except Exception as e:
+            vals = [r[ci] for r in td["rows"] if ci >= 0 and len(r) > ci]
+            counts[v] = len(vals)
+            if set(vals) - {v}:
+                bad[v] = sorted(set(vals))
+            ss(page, f"C013_filter_{v}")
+        except Exception as e:  # noqa: BLE001
             bad[v] = f"lỗi: {str(e)[:80]}"
     page.keyboard.press("Escape")
+    if not bad and sum(counts.values()) == 0:  # không dòng nào để so -> lọc chưa được kiểm thật
+        return record("013", "Bộ lọc 작성 상태", "BLOCKED",
+                      reason="sau khi lọc không đọc được dòng nào (thiếu dữ liệu hoặc selector bảng sai)",
+                      options=opts[:20], counts=counts)
     record("013", "Lọc theo 작성 상태: chỉ hiện đúng trạng thái đã chọn", "PASS" if not bad else "FAIL",
-           options=opts, mismatches=bad, note="Bộ lọc 작성자 chưa tự động (cần danh sách người) — chạy tay")
+           options=opts[:20], missing_options=missing_opts, mismatches=bad, rows_checked=counts,
+           note="Giá trị dropdown suy từ Figma (sheet note: 기준 확인). Bộ lọc 작성자 chưa tự động — chạy tay")
 
 
-def c014(page: Page, ctx: dict):
-    td = table_data(page)
-    if not td["rows"]:
-        record("014", "Click dòng -> chi tiết / + 회의록 작성 -> form mới", "BLOCKED", reason="không có dòng dữ liệu")
+def c014(page, ctx):
+    """Bước 1 click dòng -> chi tiết; bước 2 về danh sách, '+ 회의록 작성' -> form mới. MỘT kết quả (xấu nhất)."""
+    s1, d1 = "BLOCKED", {}
+    if not table_data(page)["rows"]:
+        d1 = {"reason": "không có dòng dữ liệu (hoặc selector bảng sai)"}
     else:
         try:
             page.locator("tbody tr, [role='row']").filter(has_text=DATE_RE).first.click()
             settle(page)
             ss(page, "C014_01_detail")
-            ok1 = page.get_by_text("목록으로").count() > 0
-        except Exception as e:
-            ok1 = None
-            record("014", "Click dòng", "BLOCKED", err=str(e)[:200])
-        if ok1 is not None:
-            record("014", "Bước 1: click dòng -> màn chi tiết", "PASS" if ok1 else "FAIL", url=page.url)
+            s1 = "PASS" if page.get_by_text("목록으로").count() > 0 else "FAIL"
+            d1 = {"url": page.url}
+        except Exception as e:  # noqa: BLE001
+            d1 = {"err": str(e)[:200]}
+    s2, d2 = "BLOCKED", {}
+    if not open_screen(page, ctx["args"]):
+        d2 = {"reason": "không quay lại được danh sách"}
+    else:
         try:
-            page.get_by_text("목록으로").first.click()
-            settle(page, 1000)
-        except Exception:
-            open_list(page, ctx.get("path", ""))
-    try:
-        page.get_by_role("button", name=re.compile("회의록 작성")).first.click()
-        settle(page)
-        ss(page, "C014_02_new_form")
-        record("014", "Bước 2: '+ 회의록 작성' -> form soạn mới",
-               "PASS" if page.get_by_text("회의록 작성").count() > 0 and page.get_by_text("임시저장").count() > 0 else "FAIL",
-               url=page.url)
-    except Exception as e:
-        record("014", "Bước 2: '+ 회의록 작성'", "BLOCKED", err=str(e)[:200])
+            page.get_by_role("button", name=re.compile("회의록 작성")).first.click()
+            settle(page)
+            ss(page, "C014_02_new_form")
+            s2 = "PASS" if page.get_by_text("회의록 작성").count() > 0 and page.get_by_text("임시저장").count() > 0 else "FAIL"
+            d2 = {"url": page.url}
+        except Exception as e:  # noqa: BLE001
+            d2 = {"err": str(e)[:200]}
+    record("014", "Click dòng -> chi tiết; '+ 회의록 작성' -> form soạn mới", worst(s1, s2),
+           step1={"status": s1, **d1}, step2={"status": s2, **d2})
 
 
-# ---------------------------------------------------------------- cases (form soạn mới)
+# ---------------------------------------------------------------- ca form soạn mới
 
-def open_new_form(page: Page, ctx: dict) -> bool:
-    if page.get_by_text("임시저장").count() > 0 and page.get_by_text("회의명").count() > 0:
-        return True
-    if not open_list(page, ctx.get("path", "")):
-        return False
-    try:
-        page.get_by_role("button", name=re.compile("회의록 작성")).first.click()
-        settle(page)
-        return True
-    except Exception:
-        return False
-
-
-def form_cases(page: Page, ctx: dict, want):
-    if not open_new_form(page, ctx):
-        for c in ("015", "016", "017", "018", "019", "020"):
-            if want(c):
-                record(c, "Form soạn biên bản", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
-        return
+def c015(page, ctx):
+    if not open_new_form(page):
+        return record("015", "Form soạn biên bản", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
     body = page.inner_text("body")
     ss(page, "C015_01_new_form")
+    btns = [t for t in ("목록으로", "미리보기", "임시저장", "저장") if t not in body]
+    areas = [t for t in ("회의 기본정보", "연결 정보", "회의록", "액션 아이템", "첨부파일") if t not in body]
+    record("015", "Form soạn: nút đầu trang + 5 khu vực", "PASS" if not btns and not areas else "FAIL",
+           missing_buttons=btns, missing_areas=areas, note="Khu vực 댓글/활동이력 và thứ tự 01-05 xem ảnh C015_01")
 
-    if want("015"):
-        btns = [t for t in ("목록으로", "미리보기", "임시저장", "저장") if t not in body]
-        areas = [t for t in ("회의 기본정보", "연결 정보", "회의록", "액션 아이템", "첨부파일") if t not in body]
-        record("015", "Form soạn: nút đầu trang + 5 khu vực", "PASS" if not btns and not areas else "FAIL",
-               missing_buttons=btns, missing_areas=areas,
-               note="Khu vực 댓글/활동이력 và thứ tự 01-05 xem ảnh C015_01")
 
+def c016(page, ctx):
+    """Có bấm 저장 thật với tên trống -> ca write (chỉ khi --allow-create). Đối chiếu '총 N건' trước/sau để biết app có lỡ
+    lưu biên bản trống không (không chỉ tin URL không đổi)."""
+    total_before = total_count(page)
+    if not open_new_form(page):
+        return record("016", "회의명 bắt buộc", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
+    body = page.inner_text("body")
     name_f = field(page, "회의명")
-    if want("016"):
-        ph = name_f.get_attribute("placeholder") if name_f else None
-        has_star = bool(re.search(r"회의명\s*\*|\*\s*회의명", body))
-        blocked = None
-        if name_f:
-            name_f.fill("")
-            before_url = page.url
-            page.get_by_role("button", name=re.compile(r"^\s*저장\s*$")).first.click()
-            page.wait_for_timeout(800)
-            blocked = page.url == before_url and page.get_by_text("임시저장").count() > 0
-            ss(page, "C016_01_save_empty")
-        ok = bool(ph and "회의명을 입력하세요" in ph) and has_star and blocked
-        record("016", "회의명 bắt buộc: dấu (*), placeholder, lưu trống bị chặn",
-               "PASS" if ok else ("BLOCKED" if name_f is None else "FAIL"),
-               placeholder=ph, has_star=has_star, save_blocked=blocked,
-               note="Nếu FAIL vì save_blocked=False, kiểm DB/danh sách xem có sinh biên bản trống không rồi dọn")
+    if name_f is None:
+        return record("016", "회의명 bắt buộc", "BLOCKED", reason="không thấy ô 회의명")
+    ph = name_f.get_attribute("placeholder")
+    has_star = bool(re.search(r"회의명\s*\*|\*\s*회의명", body))
+    name_f.fill("")
+    before_url = page.url
+    page.get_by_role("button", name=re.compile(r"^\s*저장\s*$")).first.click()
+    page.wait_for_timeout(800)
+    stayed = page.url == before_url and page.get_by_text("임시저장").count() > 0
+    ss(page, "C016_01_save_empty")
+    total_after = total_count(page) if open_screen(page, ctx["args"]) else None
+    saved_new = total_before is not None and total_after is not None and total_after > total_before
+    blocked = stayed and not saved_new
+    ok = bool(ph and "회의명을 입력하세요" in ph) and has_star and blocked
+    record("016", "회의명 bắt buộc: dấu (*), placeholder, lưu trống bị chặn", "PASS" if ok else "FAIL",
+           placeholder=ph, has_star=has_star, stayed_on_form=stayed, save_blocked=blocked,
+           total_before=total_before, total_after=total_after,
+           note=("Không đối chiếu được '총 N건' trước/sau — save_blocked chỉ dựa vào URL/form. "
+                 if total_before is None or total_after is None else "") +
+                "Nếu save_blocked=False: kiểm danh sách xem có biên bản trống (không tiền tố [QA-AI]) rồi dọn tay")
 
-    if want("017"):
-        if name_f:
-            a, b = type_len(name_f, 100), type_len(name_f, 101)
-            record("017", "회의명 tối đa 100 ký tự", "PASS" if a == 100 and b == 100 else "FAIL", len_100=a, len_101=b)
-        else:
-            record("017", "회의명 100 ký tự", "BLOCKED", reason="không thấy ô 회의명")
 
+def c017(page, ctx):
+    if not open_new_form(page):
+        return record("017", "회의명 100 ký tự", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
+    name_f = field(page, "회의명")
+    if name_f is None:
+        return record("017", "회의명 100 ký tự", "BLOCKED", reason="không thấy ô 회의명")
+    a, b = type_len(name_f, 100), type_len(name_f, 101)
+    ss(page, "C017_01_name_limit")
+    record("017", "회의명 tối đa 100 ký tự", "PASS" if a == 100 and b == 100 else "FAIL", len_100=a, len_101=b)
+
+
+def c018(page, ctx):
+    me = (ctx.get("me") or {}).get("name")
+    if not me:  # không biết tên tài khoản thì không so được -> không PASS
+        return record("018", "작성자 tự điền", "BLOCKED", reason="không đọc được tên tài khoản đăng nhập (/api/auth/login)")
+    if not open_new_form(page):
+        return record("018", "작성자 tự điền", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
+    who = field(page, "작성자")
+    if who is None:
+        return record("018", "작성자 tự điền", "BLOCKED", reason="không thấy ô 작성자 dạng input")
+    ro = who.is_disabled() or who.get_attribute("readonly") is not None
+    val = who.input_value()
+    ss(page, "C018_01_author")
+    record("018", "Ngày họp (*) + 작성자 tự điền, không sửa", "PASS" if ro and me in val else "FAIL",
+           author_value=val, readonly=ro, expected_name=me,
+           note="Bước chọn Datepicker, xoá ngày rồi lưu, placeholder 장소 chạy tay")
+
+
+def c019(page, ctx):
+    if not open_new_form(page):
+        return record("019", "Ngày họp mặc định", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
     date_f = field(page, "회의 일자")
-    if want("018") or want("019"):
-        today = now_kst().strftime("%Y.%m.%d")
-        val = date_f.input_value() if date_f else None
-        if want("019"):
-            record("019", "Ngày họp mặc định = hôm nay", "PASS" if val == today else ("BLOCKED" if val is None else "FAIL"),
-                   value=val, expected=today)
-        if want("018"):
-            who = field(page, "작성자")
-            me = ctx.get("me", {}).get("name")
-            ro = None
-            if who is not None:
-                ro = who.is_disabled() or who.get_attribute("readonly") is not None
-            record("018", "Ngày họp (*) + 작성자 tự điền, không sửa",
-                   "PASS" if ro and (not me or me in who.input_value()) else ("BLOCKED" if who is None else "FAIL"),
-                   author_value=(who.input_value() if who is not None else None), readonly=ro, expected_name=me,
-                   note="Bước chọn Datepicker, xoá ngày rồi lưu, placeholder 장소 chạy tay")
-
-    if want("020"):
-        place = field(page, "장소")
-        if place:
-            a, b = type_len(place, 100), type_len(place, 101)
-            record("020", "장소 tối đa 100 ký tự", "PASS" if a == 100 and b == 100 else "FAIL", len_100=a, len_101=b,
-                   note="Bước 'để trống vẫn lưu được' cần form đầy đủ — chạy tay (TC_MTG_038)")
-        else:
-            record("020", "장소 100 ký tự", "BLOCKED", reason="không thấy ô 장소")
+    if date_f is None:
+        return record("019", "Ngày họp mặc định", "BLOCKED", reason="không thấy ô 회의 일자")
+    today = now_kst().strftime("%Y.%m.%d")
+    val = date_f.input_value()
+    ss(page, "C019_01_default_date")
+    record("019", "Ngày họp mặc định = hôm nay", "PASS" if val == today else "FAIL", value=val, expected=today)
 
 
-def c039(page: Page, ctx: dict):
-    if not open_new_form(page, ctx):
+def c020(page, ctx):
+    if not open_new_form(page):
+        return record("020", "장소 100 ký tự", "BLOCKED", reason="không mở được form '+ 회의록 작성'")
+    place = field(page, "장소")
+    if place is None:
+        return record("020", "장소 100 ký tự", "BLOCKED", reason="không thấy ô 장소")
+    a, b = type_len(place, 100), type_len(place, 101)
+    ss(page, "C020_01_place_limit")
+    record("020", "장소 tối đa 100 ký tự", "PASS" if a == 100 and b == 100 else "FAIL", len_100=a, len_101=b,
+           note="Bước 'để trống vẫn lưu được' cần form đầy đủ — chạy tay (TC_MTG_038)")
+
+
+def c039(page, ctx):
+    if not open_new_form(page):
         return record("039", "Lưu tạm -> 작성중", "BLOCKED", reason="không mở được form soạn mới")
-    title = f"{QA_PREFIX} 1133-auto {now_kst():%m%d-%H%M%S}"
     name_f = field(page, "회의명")
-    if not name_f:
+    if name_f is None:
         return record("039", "Lưu tạm", "BLOCKED", reason="không thấy ô 회의명")
+    title = f"{QA_PREFIX} 1133-auto {now_kst():%m%d-%H%M%S}"
     name_f.fill(title)
     page.get_by_role("button", name=re.compile("임시저장")).first.click()
-    settle(page, 1500)
+    R.meta.setdefault("created_minutes", []).append(title)
+    settle(page, 1000)
     ss(page, "C039_01_after_draft_save")
-    _created.append(title)
-    if not open_list(page, ctx.get("path", "")):
+    if not open_screen(page, ctx["args"]):
         return record("039", "Lưu tạm", "BLOCKED", reason="không quay lại được danh sách", title=title)
     box = page.get_by_placeholder(re.compile("회의명"))
     if box.count():
         box.first.fill(title)
         box.first.press("Enter")
-        settle(page, 1200)
+        settle(page, 800)
     td = table_data(page)
     ci_t, ci_s = col(td, "회의명"), col(td, "작성 상태")
     row = next((r for r in td["rows"] if ci_t >= 0 and len(r) > ci_t and title in r[ci_t]), None)
     ss(page, "C039_02_list_after_draft")
+    if ci_t < 0 or ci_s < 0:
+        return record("039", "Lưu tạm -> 작성중", "BLOCKED", title=title,
+                      reason="không đọc được cột 회의명/작성 상태 (selector bảng) — kiểm tay danh sách")
     record("039", "임시저장 chỉ với tên -> hiện trong danh sách, trạng thái 작성중",
-           "PASS" if row and ci_s >= 0 and "작성중" in row[ci_s] else "FAIL",
-           title=title, found=bool(row), status_cell=(row[ci_s] if row and ci_s >= 0 else None),
+           "PASS" if row and "작성중" in row[ci_s] else "FAIL",
+           title=title, found=bool(row), status_cell=(row[ci_s] if row else None),
            note="Spec chưa nói lưu tạm có cần đủ trường bắt buộc không (sheet note) — kết quả này là hành vi thực tế")
 
 
-# ---------------------------------------------------------------- main
-
-def main():
-    global SSDIR
-    ap = argparse.ArgumentParser(description="HSERP-1133 회의록 관리 — TMS QA tự động")
-    ap.add_argument("--allow-create", action="store_true", help="cho phép tạo biên bản [QA-AI] (ca 039)")
-    ap.add_argument("--cases", default="", help="vd 001,015 (mặc định: tất cả)")
-    ap.add_argument("--path", default="", help="route trực tiếp tới màn danh sách")
-    ap.add_argument("--login-timeout", type=int, default=300)
-    ap.add_argument("--manual-login", action="store_true", help="tự đăng nhập tay (mặc định: tự đăng nhập bằng .env)")
-    ap.add_argument("--account", default="HIEN", help="tiền tố khoá trong .env: HIEN, TRANG, HOANGNHAT, PHONG, PHONG2, QATEST02 (mặc định HIEN)")
-    ap.add_argument("--headless", action="store_true", help="không hiện cửa sổ trình duyệt (batch dùng chế độ này; vẫn tự đăng nhập bằng .env)")
-    args = ap.parse_args()
-
-    wanted = {c.strip().zfill(3) for c in args.cases.split(",") if c.strip()}
-    want = lambda c: not wanted or c in wanted  # noqa: E731
-
-    here = os.path.dirname(os.path.abspath(__file__))
-    SSDIR = os.path.join(here, "evidence", f"auto_{now_kst():%Y%m%d_%H%M}")
-    os.makedirs(SSDIR, exist_ok=True)
-    print(f"HSERP-1133 — bằng chứng lưu ở {SSDIR}")
-    _ctx["path"] = args.path
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=args.headless)
-        context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="ko-KR",
-                                      timezone_id="Asia/Seoul")
-        context.tracing.start(screenshots=True, snapshots=True, sources=True)
-        page = context.new_page()
-        try:
-            me = wait_for_login(page, args.login_timeout, tms_auth.resolve_creds(args.manual_login, args.account))
-            if not me:
-                record("LOGIN", "đăng nhập", "BLOCKED", reason="hết thời gian chờ đăng nhập")
-            else:
-                _ctx["me"] = {k: me.get(k) for k in ("userId", "name", "role")}
-                print(f"Đăng nhập: {_ctx['me']}\n")
-                run_cases(page, args, want)
-        finally:
-            context.tracing.stop(path=os.path.join(SSDIR, "trace.zip"))
-            browser.close()
-    finish()
-
-
-def run_cases(page: Page, args, want):
-    list_cases = [("001", c001), ("002", c002), ("003", c003), ("010", c010), ("013", c013), ("014", c014)]
-    if any(want(c) for c, _ in list_cases):
-        if not open_list(page, args.path):
-            record("001", "Vào màn 회의록 관리", "BLOCKED", reason="không bấm được menu — truyền --path hoặc sửa MENU_LABEL")
-        else:
-            for code, fn in list_cases:
-                if want(code):
-                    try:
-                        fn(page, _ctx)
-                    except Exception as e:
-                        record(code, "lỗi script", "BLOCKED", err=str(e)[:300])
-
-    if any(want(c) for c in ("015", "016", "017", "018", "019", "020")):
-        try:
-            form_cases(page, _ctx, want)
-        except Exception as e:
-            record("015-020", "lỗi script", "BLOCKED", err=str(e)[:300])
-
-    if want("039"):
-        if args.allow_create:
-            try:
-                c039(page, _ctx)
-            except Exception as e:
-                record("039", "lỗi script", "BLOCKED", err=str(e)[:300])
-        else:
-            record("039", "cần tạo dữ liệu", "SKIP", note="chạy lại với --allow-create")
-
-    for code, (name, why) in MANUAL_CASES.items():
-        if want(code):
-            record(code, name, "SKIP", note=why)
-
-
-def finish():
-    with open(os.path.join(SSDIR, "results.json"), "w", encoding="utf-8") as f:
-        json.dump({"ticket": "HSERP-1133", "run_at": now_kst().isoformat(), "me": _ctx.get("me"),
-                   "created_minutes": _created, "results": _results}, f, ensure_ascii=False, indent=2)
-    cnt = Counter(r["status"] for r in _results)
-    print("\n================ TỔNG KẾT HSERP-1133 ================")
-    for st in ("PASS", "FAIL", "BLOCKED", "SKIP"):
-        print(f"  {st:8} {cnt.get(st, 0)}")
-    if _created:
-        print(f"\n  Biên bản {QA_PREFIX} đã tạo (chưa xoá): {_created}")
-    print(f"\n  Kết quả: {SSDIR}\\results.json")
-    print(f"  Trace:   npx playwright show-trace \"{SSDIR}\\trace.zip\"")
-    sys.exit(1 if cnt.get("FAIL") or cnt.get("BLOCKED") else 0)
-
+W = {"write": True}
+CASES = [("001", c001), ("002", c002), ("003", c003), ("010", c010), ("013", c013), ("014", c014),
+         ("015", c015), ("016", c016, W), ("017", c017), ("018", c018), ("019", c019), ("020", c020),
+         ("039", c039, W)]
 
 if __name__ == "__main__":
-    main()
+    R.main(CASES, open_screen)

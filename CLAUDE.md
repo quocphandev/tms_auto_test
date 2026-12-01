@@ -22,6 +22,7 @@ Hướng dẫn đầy đủ: **`docs/HUONG_DAN.md`**. Lệnh chạy theo ticket:
 README.md                  cửa vào: bảng mã màn ↔ tên màn, cách chạy
 common/tms_auth.py         đăng nhập tự động bằng .env (dùng chung cho mọi script)
 common/tms_config.py       đọc cấu hình dự án từ .env (Jira/Figma/Sheet/Drive/…)
+common/tms_runner.py       KHUNG CHUNG mọi script màn hình: tham số, đăng nhập + đăng nhập lại, record (mỗi ca một kết quả), ảnh/video/trace, results.json; helper settle/wait_api/dropdown/menu. Sửa khung ở đây, không chép vào script
 common/evidence.py         bằng chứng theo ca: mỗi ca 1 video + ảnh theo Test case ID, con trỏ chuột + khung đỏ (script chạy với --evidence per-case; hiện có HSERP-1128)
 screens/HSERP-NNNN/        mỗi màn một thư mục: test_hserpNNNN.py + evidence/
   HSERP-1120  IWS-TMS-003  내 업무            HSERP-1128  IWS-TMS-011  회의 후속 조치 (chỉ đọc; + test_hserp1128_roles.py, make_report.py)

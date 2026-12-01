@@ -1,56 +1,48 @@
 """HSERP-1142 — 권한 관리 / 알림 채널 / 로그·감사 (TMS/IWS, IWS-TMS-025) — script test tự động (BẢN NHÁP).
 
 Nguồn: Google Sheet `TMS_TESTCASE_HOANG HIEN`, tab `HSERP- 1142 (025)` (TC_SYS_001 … TC_SYS_043).
-Khung theo `screens/HSERP-1128/test_hserp1128.py`.
+Khung chung (đăng nhập tự động bằng .env + đăng nhập lại khi token hết hạn, record, ảnh, video, results.json,
+--list-cases…) ở common/tms_runner.py; file này chỉ có phần riêng của màn (theo mẫu screens/HSERP-1128).
 
 PHẠM VI — đọc trước khi tin kết quả
-- Chỉ ĐỌC, không có --allow-create. Ca tự động (tài khoản mặc định HOANGNHAT = 시스템관리자):
+- Chỉ ĐỌC, không có ca ghi. Ca tự động (tài khoản mặc định HOANGNHAT = 시스템관리자):
     001 (UI Quyền mặc định theo vai trò), 003 (ô quyền mặc định disabled — chỉ kiểm thuộc tính, KHÔNG click),
     007 (UI tab Quản lý quyền theo người dùng),
     021 (UI Nhật ký / Kiểm toán), 038 (lọc vai trò có 권한 미부여), 039 (nhóm 설정 read-only — chỉ kiểm text).
 - Ca còn lại vào MANUAL_CASES (ghi dữ liệu / cần nhiều tài khoản / giả lập lỗi / cần ERP / chưa chốt tiêu chí).
-- BẢN NHÁP: selector dựa trên nhãn tiếng Hàn trong testcase, CHƯA dò DOM thật (lượt sinh script chạy ngầm
-  không chạy được probe). Lỗi selector / không thấy màn => BLOCKED, không phải FAIL.
+  008 để MANUAL: bản cũ có hàm c008 nhưng chưa dò được DOM danh sách nhóm nên luôn BLOCKED — đã bỏ hàm.
+- Mỗi ca tự vào màn của nó (021: 설정 > 로그 / 감사; còn lại: 설정 > 권한 관리) — open_screen=None.
+- BẢN NHÁP: selector dựa trên nhãn tiếng Hàn trong testcase, CHƯA dò DOM thật. Lỗi selector / không thấy màn
+  => BLOCKED, không phải FAIL. CHỐNG PASS GIẢ: chưa kiểm được thật => BLOCKED.
 - `기준 확인`: điểm chưa chốt trong Sheet ghi vào `note`, không kết luận FAIL.
 
 CÁCH CHẠY (từ thư mục gốc dự án)
-    python -X utf8 screens/HSERP-1142/test_hserp1142.py --cases 001 --headless [--account HOANGNHAT]
-KẾT QUẢ: evidence/runs/YYYY-MM-DD_HHMM_auto/{screenshots,video,data,trace,report}
+    python -X utf8 screens/HSERP-1142/test_hserp1142.py [--cases 001,021] [--account HOANGNHAT] [--headless]
+                                                        [--evidence per-case] [--manual-login] [--path /route]
+    python -X utf8 screens/HSERP-1142/test_hserp1142.py --list-cases
+KẾT QUẢ: screens/HSERP-1142/evidence/runs/YYYY-MM-DD_HHMM_auto/{screenshots,video,data,trace,report}/
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import os
 import re
-import shutil
 import sys
-import time
-from collections import Counter
-from datetime import datetime, timedelta, timezone
 
-from playwright.sync_api import Page, sync_playwright
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "common"))
+from tms_runner import BASE, Runner, open_dropdown_options, settle  # noqa: E402
 
-import sys as _sys, os as _os; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), "common"))  # thư mục common/
-from tms_auth import auto_login, load_env_creds, resolve_creds  # noqa: F401
-from evidence import PerCase  # noqa: E402  (bằng chứng theo ca: video + ảnh theo Test case ID)
-
-try:  # URL web TMS lấy từ .env (TMS_BASE_URL) qua common/tms_config.py; thiếu thì dùng giá trị mặc định
-    import os as _o, sys as _s
-    _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__)))), "common"))
-    from tms_config import load as _load_cfg
-    BASE = _load_cfg()["base_url"]
-except Exception:  # noqa: BLE001
-    BASE = "https://d36zje9iki0bfb.cloudfront.net"
-KST = timezone(timedelta(hours=9))
-TOKEN_KEY = "tmsiws.at"
+DEFAULT_ACCOUNT = "HOANGNHAT"   # 시스템관리자
 MENU_GROUP = "설정"
 MENU_PERM = "권한 관리"
 MENU_LOG = "로그 / 감사"
+TAB_ROLE = "역할별 기본 권한"
+TAB_USER = "사용자별 권한 관리"
 ROLES = ["사용자", "관리자", "시스템관리자"]
 PERM_ITEMS = ["업무 등록", "업무 수정", "보고서 작성", "보고서 검토·확정", "지시사항 생성", "회의록 관리", "회의록 조회",
               "계정 / 프로필", "알림 설정", "공개 범위 기본값", "업무 유형 관리", "권한 관리", "알림 채널 관리", "로그 / 감사기준"]
+# Số ô quyền ĐỔI ĐƯỢC (enabled) tối đa theo ghi chú bản trước (VD 관리자 보고서 검토·확정) — 기준 확인 nếu vượt
+MAX_EDITABLE_CELLS = 2
 
 _WHY_WRITE = "ghi dữ liệu / đổi quyền thật trên web test — chạy tay"
 _WHY_ROLES = "cần đăng nhập nhiều tài khoản + (nếu có) đổi quyền — chạy tay"
@@ -93,108 +85,22 @@ MANUAL_CASES = {
     "042": ("Lưu thất bại", "giả lập lỗi mạng/API; 기준 확인: UI lỗi chưa có spec"),
     "043": ("Đổi vai trò hàng loạt sang Người dùng", _WHY_WRITE),
 }
-
-sys.stdout.reconfigure(encoding="utf-8")
-
-_results: list[dict] = []
-_T0 = 0.0
-_cur_start = 0.0
-_ctx: dict = {}
-_pc = None            # PerCase (common/evidence.py): bằng chứng theo ca khi --evidence per-case
-SSDIR = ""
+R = Runner("HSERP-1142", prefix="TC_SYS_", file=__file__, title="권한 관리 / 로그·감사", manual=MANUAL_CASES)
+record, ss = R.record, R.ss
 
 
-# ---------------------------------------------------------------- helpers
+# ---------------------------------------------------------------- phần riêng của màn
 
-def now_kst() -> datetime:
-    return datetime.now(KST)
-
-
-def _dump_progress():
-    try:
-        if SSDIR:
-            with open(os.path.join(SSDIR, "data", "progress.json"), "w", encoding="utf-8") as f:
-                json.dump({"updated": now_kst().isoformat(timespec="seconds"),
-                           "results": [{"tc": r["tc"], "status": r["status"]} for r in _results]}, f, ensure_ascii=False)
-    except OSError:
-        pass
-
-
-def record(tc: str, name: str, status: str, **details):
-    mark = {"PASS": "✓", "FAIL": "✗", "BLOCKED": "■", "SKIP": "·"}.get(status, "?")
-    print(f"  {mark} TC_SYS_{tc} [{status}] {name}", details or "")
-    _results.append({"tc": f"TC_SYS_{tc}", "name": name, "status": status, **details,
-                     "video_start_s": _cur_start, "video_end_s": round(time.time() - _T0, 1)})
-    _dump_progress()
-
-
-def ss(page: Page, name: str):
-    if _pc is not None and _pc.shot(name):  # --evidence per-case: ảnh nằm trong screenshots/<TC>/
-        return
-    try:
-        page.screenshot(path=f"{SSDIR}/screenshots/{name}.png", full_page=True)
-        print(f"    [ss] {name}.png")
-    except Exception as e:  # noqa: BLE001
-        print(f"    [ss-err] {name}: {e}")
-
-
-def api(page: Page, method: str, path: str, body=None) -> dict:
-    return page.evaluate(
-        """async ([method, path, body, key]) => {
-            let tok = sessionStorage.getItem(key) || '';
-            try { const j = JSON.parse(tok); tok = j.accessToken || j.token || j.value || tok; } catch (e) {}
-            const opt = { method, headers: { 'Authorization': 'Bearer ' + tok } };
-            if (body !== null) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-            const r = await fetch(path, opt);
-            let data = null; const txt = await r.text();
-            try { data = JSON.parse(txt); } catch (e) { data = txt; }
-            return { status: r.status, data };
-        }""",
-        [method, path, body, TOKEN_KEY],
-    )
-
-
-def settle(page: Page, ms: int = 1500):
-    try:
-        page.wait_for_load_state("networkidle", timeout=15000)
-    except Exception:  # noqa: BLE001
-        pass
-    page.wait_for_timeout(ms)
-
-
-def wait_for_login(page: Page, timeout_s: int, creds=None) -> dict | None:
-    page.goto(BASE + "/my-task", wait_until="domcontentloaded")
-    if creds:
-        print("\n>>> Đang tự điền form đăng nhập bằng tài khoản trong .env (không in mật khẩu).")
-        auto_login(page, creds)
-    else:
-        print(f"\n>>> Hãy ĐĂNG NHẬP trong cửa sổ trình duyệt (chờ tối đa {timeout_s}s).\n")
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        try:
-            has = page.evaluate(f"() => !!sessionStorage.getItem('{TOKEN_KEY}')")
-        except Exception:  # noqa: BLE001
-            has = False
-        if has:
-            r = api(page, "GET", "/api/auth/login", None)
-            if r["status"] == 200:
-                d = r["data"]
-                d = d.get("data") if isinstance(d, dict) and "data" in d else d
-                return d if isinstance(d, dict) else {"raw": d}
-        page.wait_for_timeout(2000)
-    ss(page, "00_login_timeout")
-    return None
-
-
-def open_menu(page: Page, leaf: str, direct_path: str = "") -> bool:
-    """Vào màn qua sidebar (nhóm 설정 -> mục `leaf`). Có --path thì đi thẳng."""
+def open_settings_menu(page, leaf: str, direct_path: str = "") -> bool:
+    """Vào màn qua sidebar (nhóm 설정 -> mục `leaf`, so chữ CHÍNH XÁC vì '권한 관리' còn nằm trong chữ khác).
+    Có --path thì đi thẳng route đó và kiểm thấy chữ `leaf`."""
     try:
         if direct_path:
             page.goto(BASE + direct_path, wait_until="domcontentloaded")
             settle(page)
             return page.get_by_text(leaf, exact=False).count() > 0
         page.goto(BASE + "/my-task", wait_until="domcontentloaded")
-        settle(page, 800)
+        settle(page, 300)
         item = page.get_by_text(leaf, exact=True).first
         if item.count() == 0 or not item.is_visible():
             grp = page.get_by_text(MENU_GROUP, exact=True).first
@@ -208,7 +114,15 @@ def open_menu(page: Page, leaf: str, direct_path: str = "") -> bool:
         return False
 
 
-def body_text(page: Page) -> str:
+def enter(page, ctx, code: str, leaf: str = MENU_PERM) -> bool:
+    """Vào màn cho ca `code`; không vào được thì ghi BLOCKED và trả False."""
+    if open_settings_menu(page, leaf, ctx["args"].path):
+        return True
+    record(code, f"Vào màn 설정 > {leaf}", "BLOCKED", reason=f"không vào được menu 설정 > {leaf} — truyền --path hoặc sửa MENU_*")
+    return False
+
+
+def body_text(page) -> str:
     return page.inner_text("body")
 
 
@@ -216,48 +130,76 @@ def missing(text: str, words) -> list[str]:
     return [w for w in words if w not in text]
 
 
-def click_tab(page: Page, label: str) -> bool:
+def click_tab(page, label: str) -> bool:
     try:
         page.get_by_text(label, exact=True).first.click()
-        settle(page, 1000)
+        settle(page, 300)
         return True
     except Exception:  # noqa: BLE001
         return False
 
 
-# ---------------------------------------------------------------- cases
+# ---------------------------------------------------------------- ca
 
-def c001(page: Page, ctx: dict):
+def c001(page, ctx):
+    if not enter(page, ctx, "001"):
+        return
     t = body_text(page)
     ss(page, "C001_01_role_default_perm")
-    if "역할별 기본 권한" not in t:
-        return record("001", "UI Quyền mặc định theo vai trò", "BLOCKED", reason="không thấy tab '역할별 기본 권한' — kiểm menu/selector 설정 > 권한 관리")
-    miss = missing(t, ["역할별 접근·동작 권한과 사용자별 추가 권한을 관리합니다.", "변경 이력", "사용자별 권한 관리"] + ROLES + PERM_ITEMS
+    if TAB_ROLE not in t:
+        return record("001", "UI Quyền mặc định theo vai trò", "BLOCKED", reason=f"không thấy tab '{TAB_ROLE}' — kiểm menu/selector 설정 > 권한 관리")
+    miss = missing(t, ["역할별 접근·동작 권한과 사용자별 추가 권한을 관리합니다.", "변경 이력", TAB_USER] + ROLES + PERM_ITEMS
                    + ["업무", "보고", "회의 및 지시", "허용", "미허용", "변경됨", "변경 사항이 없습니다.", "변경 취소", "저장"])
     record("001", "UI: mô tả, 2 tab, bảng quyền 3 vai trò, chú thích, nút Hủy/Lưu", "PASS" if not miss else "FAIL",
            missing_texts=miss, note="Khớp Figma xem ảnh C001_01 (nguồn nhóm/mục: Figma comment 15/10); chỉ kiểm text hiển thị")
 
 
-def c003(page: Page, ctx: dict):
-    if "역할별 기본 권한" not in body_text(page):
-        return record("003", "Ô quyền mặc định disabled", "BLOCKED", reason="không thấy tab '역할별 기본 권한'")
+def c003(page, ctx):
+    if not enter(page, ctx, "003"):
+        return
+    if TAB_ROLE not in body_text(page):
+        return record("003", "Ô quyền mặc định disabled", "BLOCKED", reason=f"không thấy tab '{TAB_ROLE}'")
+    # Chỉ lấy ô QUYỀN: phần tử có chữ/aria-label đúng '허용' | '미허용', hoặc checkbox/switch — không lấy mọi <button>.
+    # Mỗi ô kèm chữ ở đầu dòng (tên quyền) để biết ô nào còn đổi được.
     info = page.evaluate("""() => {
-        const els = [...document.querySelectorAll('button, input[type=checkbox], [role=checkbox], [role=switch]')];
-        const cell = els.filter(e => /허용|미허용/.test((e.innerText || e.getAttribute('aria-label') || '')) || e.matches('input[type=checkbox],[role=checkbox],[role=switch]'));
+        const lab = e => ((e.innerText || '').trim() || e.getAttribute('aria-label') || '').trim();
+        const isBox = e => e.matches('input[type=checkbox],[role=checkbox],[role=switch]');
+        const els = [...document.querySelectorAll('button, input[type=checkbox], [role=checkbox], [role=switch]')]
+            .filter(e => /^(허용|미허용)$/.test(lab(e)) || isBox(e));
         const dis = e => e.disabled || e.getAttribute('aria-disabled') === 'true' || e.hasAttribute('data-disabled');
-        return { total: cell.length, disabled: cell.filter(dis).length };
+        const rowOf = e => {
+            let p = e.parentElement;
+            for (let i = 0; p && i < 6; i++, p = p.parentElement) {
+                const t = (p.innerText || '').trim();
+                if (t && t.split('\\n').length >= 2) return t.split('\\n')[0].trim().slice(0, 30);
+            }
+            return '';
+        };
+        const enabled = els.filter(e => !dis(e)).map(e => rowOf(e) + ' | ' + lab(e));
+        return { total: els.length, disabled: els.length - enabled.length, enabled };
     }""")
     ss(page, "C003_01_cells")
     if info["total"] == 0:
-        return record("003", "Ô quyền mặc định disabled", "BLOCKED", reason="không tìm thấy phần tử ô quyền (button/checkbox) — cần dò DOM", info=info)
-    # Không click thử đổi (tránh tạo state chỉnh sửa); chỉ kiểm có ô disabled. Bước 2 'thử click' chạy tay.
-    record("003", "Có ô quyền mặc định bị vô hiệu hóa (thuộc tính disabled)", "PASS" if info["disabled"] > 0 else "FAIL", **info,
-           note="Chỉ kiểm thuộc tính disabled, không click thử; 2 ô đổi được (VD 관리자 보고서 검토·확정) phải enabled — xem ảnh C003_01")
+        return record("003", "Ô quyền mặc định disabled", "BLOCKED", reason="không tìm thấy ô quyền (허용/미허용, checkbox, switch) — cần dò DOM", info=info)
+    if info["disabled"] == 0:
+        return record("003", "Ô quyền mặc định bị vô hiệu hóa", "FAIL", **info,
+                      note="Không ô quyền nào disabled — ô quyền mặc định phải disabled (Sheet expected)")
+    if len(info["enabled"]) > MAX_EDITABLE_CELLS:
+        # Không biết chắc ô nào là 'quyền mặc định' (기본 부여) và ô nào là quyền tùy chọn đổi được -> không tự kết FAIL
+        return record("003", "Ô quyền mặc định bị vô hiệu hóa", "BLOCKED", **info,
+                      reason=f"기준 확인: có {len(info['enabled'])} ô còn đổi được (> {MAX_EDITABLE_CELLS}) — cần xác nhận ô nào là "
+                             "quyền mặc định; xem enabled + ảnh C003_01")
+    # Không click thử đổi (tránh tạo state chỉnh sửa). Bước 2 'thử click' chạy tay.
+    record("003", "Ô quyền mặc định disabled; chỉ ≤2 ô tùy chọn còn đổi được", "PASS", **info,
+           note="Chỉ kiểm thuộc tính disabled, không click thử; ô còn enabled phải là ô đổi được theo design "
+                "(VD 관리자 보고서 검토·확정) — đối chiếu danh sách enabled + ảnh C003_01. Selector ô quyền CHƯA dò DOM")
 
 
-def c007(page: Page, ctx: dict):
-    if not click_tab(page, "사용자별 권한 관리"):
-        return record("007", "UI tab người dùng", "BLOCKED", reason="không bấm được tab '사용자별 권한 관리'")
+def c007(page, ctx):
+    if not enter(page, ctx, "007"):
+        return
+    if not click_tab(page, TAB_USER):
+        return record("007", "UI tab người dùng", "BLOCKED", reason=f"không bấm được tab '{TAB_USER}'")
     t = body_text(page)
     ss(page, "C007_01_user_tab")
     has_search = page.get_by_placeholder(re.compile("이름.?부서")).count() > 0
@@ -267,27 +209,9 @@ def c007(page: Page, ctx: dict):
            note="Bước 2-3 (chọn user, thu gọn nhóm) chưa tự động; phân biệt nguồn quyền (역할 기본/개별 추가) cần dữ liệu user — chạy tay")
 
 
-def c008(page: Page, ctx: dict):
-    if not click_tab(page, "사용자별 권한 관리"):
-        return record("008", "Tìm user / lọc vai trò", "BLOCKED", reason="không bấm được tab '사용자별 권한 관리'")
-    box = page.get_by_placeholder(re.compile("이름.?부서"))
-    if box.count() == 0:
-        return record("008", "Tìm user / lọc vai trò", "BLOCKED", reason="không thấy ô tìm '이름·부서 검색'")
-    box.first.fill("ZZ_QA_AI_KHONG_TON_TAI_9876")
-    settle(page, 1200)
-    t = body_text(page)
-    ss(page, "C008_01_no_match")
-    empty = not any(r in t.split("전체 역할")[-1] for r in ("명",)) or "결과" in t
-    box.first.fill("")
-    settle(page, 800)
-    record("008", "Từ khóa lạ -> danh sách trống (kiểm một phần)", "BLOCKED",
-           reason="chưa dò được cấu trúc danh sách nhóm/số lượng để kiểm lọc đúng; chỉ chụp ảnh C008_01", observed_empty_hint=bool(empty),
-           note="Lọc theo tên/phòng ban khớp và lọc vai trò 관리자 cần dò DOM — chạy tay hoặc dò thêm")
-
-
-def c021(page: Page, ctx: dict):
-    if not open_menu(page, MENU_LOG, ctx.get("path", "")):
-        return record("021", "UI Nhật ký / Kiểm toán", "BLOCKED", reason="không vào được menu 설정 > 로그 / 감사")
+def c021(page, ctx):
+    if not enter(page, ctx, "021", MENU_LOG):
+        return
     t = body_text(page)
     ss(page, "C021_01_log_view")
     if "로그 조회" not in t:
@@ -298,26 +222,29 @@ def c021(page: Page, ctx: dict):
            missing_texts=miss, note="기준 확인: quyền xem log của Admin (confirm). Đúng Figma xem ảnh C021_01; phân trang kiểm bằng mắt")
 
 
-def c038(page: Page, ctx: dict):
-    if not click_tab(page, "사용자별 권한 관리"):
-        return record("038", "Lọc vai trò có 권한 미부여", "BLOCKED", reason="không bấm được tab '사용자별 권한 관리'")
-    try:
-        page.get_by_role("button", name=re.compile("전체 역할")).first.click()
-        page.wait_for_timeout(700)
-    except Exception:  # noqa: BLE001
-        return record("038", "Lọc vai trò có 권한 미부여", "BLOCKED", reason="không mở được dropdown '전체 역할'")
-    t = body_text(page)
+def c038(page, ctx):
+    if not enter(page, ctx, "038"):
+        return
+    if not click_tab(page, TAB_USER):
+        return record("038", "Lọc vai trò có 권한 미부여", "BLOCKED", reason=f"không bấm được tab '{TAB_USER}'")
+    # Chỉ xét lựa chọn MỚI hiện ra trong dropdown (không tính chữ '권한 미부여' có sẵn ở danh sách nhóm bên trái)
+    opts = open_dropdown_options(page, "전체 역할")
     ss(page, "C038_01_role_filter")
-    has_opt = "권한 미부여" in t
     page.keyboard.press("Escape")
+    if not opts:
+        return record("038", "Lọc vai trò có 권한 미부여", "BLOCKED", reason="không mở được dropdown '전체 역할' / không thấy lựa chọn nào")
+    has_opt = any(o.strip() == "권한 미부여" for o in opts)
     record("038", "Dropdown vai trò có lựa chọn '권한 미부여' (bước 1)", "PASS" if has_opt else "FAIL", has_option=has_opt,
+           options=opts[:12],
            note="Bước 2-3 (chia 3 nhóm có số lượng, chỉ nhóm 권한 미부여) chưa tự động — xem ảnh C038_01 / chạy tay")
 
 
-def c039(page: Page, ctx: dict):
+def c039(page, ctx):
+    if not enter(page, ctx, "039"):
+        return
     t = body_text(page)
-    if "역할별 기본 권한" not in t:
-        return record("039", "Nhóm 설정 read-only", "BLOCKED", reason="không thấy tab '역할별 기본 권한'")
+    if TAB_ROLE not in t:
+        return record("039", "Nhóm 설정 read-only", "BLOCKED", reason=f"không thấy tab '{TAB_ROLE}'")
     ss(page, "C039_01_settings_group")
     need = ["본인 조회·수정", "접근 불가", "조회만", "조회·변경", "사용자 권한 부여·회수", "사용자·관리자 권한 조정", "조회·관리"]
     miss = missing(t, need)
@@ -325,107 +252,8 @@ def c039(page: Page, ctx: dict):
            note="Bước 3 (thử click, không mở modal, số chưa lưu không tăng) chạy tay; Figma 15–16/10 đã chốt read-only")
 
 
-CASES = [("001", c001), ("003", c003), ("007", c007),("021", c021), ("038", c038), ("039", c039)]
-_NEEDS = {"021": MENU_LOG}
-
-
-# ---------------------------------------------------------------- main
-
-def main():
-    global SSDIR, _pc
-    ap = argparse.ArgumentParser(description="HSERP-1142 권한 관리 / 로그·감사 — TMS QA tự động (chỉ đọc)")
-    ap.add_argument("--cases", default="", help="vd 001,021 (mặc định: tất cả)")
-    ap.add_argument("--path", default="", help="route trực tiếp tới màn")
-    ap.add_argument("--login-timeout", type=int, default=300)
-    ap.add_argument("--list-cases", action="store_true")
-    ap.add_argument("--manual-login", action="store_true")
-    ap.add_argument("--account", default="HOANGNHAT", help="HIEN/TRANG/HOANGNHAT/PHONG/PHONG2/QATEST02 (mặc định HOANGNHAT = 시스템관리자)")
-    ap.add_argument("--headless", action="store_true")
-    ap.add_argument("--evidence", choices=("full", "per-case"), default="full",
-                    help="full = một video cả màn (mặc định) · per-case = mỗi ca một video + ảnh theo Test case ID, có con trỏ và khung đỏ")
-    args = ap.parse_args()
-    if args.list_cases:
-        print(json.dumps({"auto": [c for c, _ in CASES], "manual": list(MANUAL_CASES), "evidence": ["full", "per-case"]}))
-        return
-
-    wanted = {c.strip().replace("TC_SYS_", "").zfill(3) for c in args.cases.split(",") if c.strip()}
-    want = lambda c: not wanted or c in wanted  # noqa: E731
-    _ctx["path"] = args.path
-
-    here = os.path.dirname(os.path.abspath(__file__))
-    SSDIR = os.path.join(here, "evidence", "runs", f"{now_kst():%Y-%m-%d_%H%M}_auto")
-    for sub in ("screenshots", "video", "data", "trace", "report"):
-        os.makedirs(os.path.join(SSDIR, sub), exist_ok=True)
-    print(f"HSERP-1142 — bằng chứng lưu ở {SSDIR}")
-    _pc = PerCase(args.evidence, _results, {"width": 1280, "height": 900})
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=args.headless)
-        context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="ko-KR", timezone_id="Asia/Seoul",
-                                      **_pc.video_kwargs(SSDIR))
-        context.tracing.start(screenshots=True, snapshots=True, sources=True)
-        page = context.new_page()
-        global _T0
-        _T0 = time.time()
-        page.set_default_timeout(8000)
-        try:
-            creds = resolve_creds(args.manual_login, args.account)
-            me = wait_for_login(page, args.login_timeout, creds)
-            if not me:
-                record("LOGIN", "đăng nhập", "BLOCKED", reason="hết thời gian chờ đăng nhập")
-            else:
-                _ctx["me"] = {k: me.get(k) for k in ("userId", "name", "role")}
-                print(f"Đăng nhập: {_ctx['me']}\n")
-                _pc.setup(browser, SSDIR, BASE, TOKEN_KEY, creds, page)
-                run_cases(page, args, want)
-        finally:
-            context.tracing.stop(path=os.path.join(SSDIR, "trace", "trace.zip"))
-            try:
-                page.close()
-                if not _pc.enabled:
-                    page.video.save_as(os.path.join(SSDIR, "video", "full_run.webm"))
-            except Exception as e:  # noqa: BLE001
-                print(f"    [video] không lưu được: {str(e)[:100]}")
-            browser.close()
-            shutil.rmtree(os.path.join(SSDIR, "video", "_tmp"), ignore_errors=True)
-    finish()
-
-
-def run_cases(page: Page, args, want):
-    global _cur_start
-    for code, fn in CASES:
-        if not want(code):
-            continue
-        _cur_start = round(time.time() - _T0, 1)
-        leaf = _NEEDS.get(code, MENU_PERM)
-        # ca 021 tự mở menu log trong hàm; các ca còn lại bắt đầu từ màn 권한 관리 (tab mặc định)
-        tc_full = f"TC_SYS_{code}"
-        try:
-            with _pc.case(tc_full, page) as pg:
-                if code != "021" and not open_menu(pg, leaf, args.path):
-                    record(code, "Vào màn 권한 관리", "BLOCKED", reason="không bấm được menu 설정 > 권한 관리 — truyền --path hoặc sửa MENU_PERM")
-                else:
-                    fn(pg, _ctx)
-        except Exception as e:  # noqa: BLE001
-            record(code, "lỗi script", "BLOCKED", err=f"{type(e).__name__}: {str(e).splitlines()[-1][:250] if str(e) else ''}")
-        _pc.attach(tc_full)
-
-    for code, (name, why) in MANUAL_CASES.items():
-        if want(code):
-            record(code, name, "SKIP", note=why)
-
-
-def finish():
-    with open(os.path.join(SSDIR, "data", "results.json"), "w", encoding="utf-8") as f:
-        json.dump({"ticket": "HSERP-1142", "run_at": now_kst().isoformat(), "me": _ctx.get("me"), "results": _results},
-                  f, ensure_ascii=False, indent=2)
-    cnt = Counter(r["status"] for r in _results)
-    print("\n================ TỔNG KẾT HSERP-1142 ================")
-    for st in ("PASS", "FAIL", "BLOCKED", "SKIP"):
-        print(f"  {st:8} {cnt.get(st, 0)}")
-    print(f"\n  Kết quả: {SSDIR}\\data\\results.json")
-    sys.exit(1 if cnt.get("FAIL") or cnt.get("BLOCKED") else 0)
-
+CASES = [("001", c001), ("003", c003), ("007", c007), ("021", c021), ("038", c038), ("039", c039)]
 
 if __name__ == "__main__":
-    main()
+    # open_screen=None: mỗi ca tự vào màn (021 là màn log, khác màn 권한 관리). Tài khoản mặc định HOANGNHAT.
+    R.main(CASES, None, extra_args=lambda ap: ap.set_defaults(account=DEFAULT_ACCOUNT))

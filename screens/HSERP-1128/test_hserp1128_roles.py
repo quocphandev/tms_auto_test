@@ -23,7 +23,9 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-import test_hserp1128 as t
+import test_hserp1128 as t  # phần riêng của màn (table_data, meeting_rows, child_rows, CARDS, open_screen)
+import tms_runner as k  # khung chung (đã có trong sys.path do test_hserp1128 thêm common/)
+from tms_auth import load_env_creds  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -51,18 +53,17 @@ def expand_all(page):
 
 
 def observe(page, prefix: str, outdir: str) -> dict:
-    t.SSDIR = outdir
     out = {"account": prefix}
-    if not t.open_list(page):
+    if not k.open_menu(page, t.MENU_GROUP, t.MENU_LABEL):
         out["error"] = "không mở được màn 회의 후속조치"
         return out
-    t.settle(page, 1500)
-    me = t.api(page, "GET", "/api/auth/login", None)
+    k.settle(page, 1000)
+    me = k.api(page, "GET", "/api/auth/login", None)
     d = me["data"]
     d = d.get("data") if isinstance(d, dict) and "data" in d else d
     out["me"] = {k: (d or {}).get(k) for k in ("userId", "name", "role")} if isinstance(d, dict) else None
-    out["cards"] = t.card_values(page)
-    total = t.total_count(page)
+    out["cards"] = k.card_values(page, t.CARDS)
+    total = k.total_count(page)
     out["total"] = total
     load_all(page, total)
     td = t.table_data(page)
@@ -84,7 +85,10 @@ def observe(page, prefix: str, outdir: str) -> dict:
     out["children_with_status_dropdown"] = editable
     out["children_readonly_badge"] = max(0, len(kids) - editable)
     out["child_samples"] = [[c.strip() for c in k[1:2] + k[6:7]] for k in kids[:8]]
-    t.ss(page, f"roles_{prefix}")
+    try:
+        page.screenshot(path=os.path.join(outdir, "screenshots", f"roles_{prefix}.png"), full_page=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"    [ss-err] roles_{prefix}: {str(e)[:100]}")
     return out
 
 
@@ -95,7 +99,7 @@ def main():
     args = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
-    outdir = os.path.join(here, "evidence", "runs", f"{t.now_kst():%Y-%m-%d_%H%M}_roles")
+    outdir = os.path.join(here, "evidence", "runs", f"{k.now_kst():%Y-%m-%d_%H%M}_roles")
     for sub in ("screenshots", "data"):
         os.makedirs(os.path.join(outdir, sub), exist_ok=True)
     print(f"HSERP-1128 roles — bằng chứng ở {outdir}")
@@ -104,7 +108,7 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=args.headless)
         for prefix in [a.strip().upper() for a in args.accounts.split(",") if a.strip()]:
-            creds = t.load_env_creds(prefix)
+            creds = load_env_creds(prefix)
             if not creds:
                 print(f"  ■ {prefix}: thiếu {prefix}_TEST_ID/PW trong .env -> BLOCKED")
                 results.append({"account": prefix, "error": "BLOCKED: thiếu thông tin trong .env"})
@@ -113,9 +117,9 @@ def main():
             page = ctx.new_page()
             page.set_default_timeout(8000)
             try:
-                me = t.wait_for_login(page, 60, creds)
+                me, why = k.wait_for_login(page, 60, creds)
                 if not me:
-                    results.append({"account": prefix, "error": "BLOCKED: đăng nhập không thành công (hết 60s)"})
+                    results.append({"account": prefix, "error": f"BLOCKED: {why}"})
                     print(f"  ■ {prefix}: đăng nhập không thành công")
                     continue
                 r = observe(page, prefix, outdir)
@@ -129,7 +133,7 @@ def main():
         browser.close()
 
     with open(os.path.join(outdir, "data", "roles.json"), "w", encoding="utf-8") as f:
-        json.dump({"run_at": t.now_kst().isoformat(), "results": results}, f, ensure_ascii=False, indent=2)
+        json.dump({"run_at": k.now_kst().isoformat(), "results": results}, f, ensure_ascii=False, indent=2)
     print(f"\nKết quả: {os.path.join(outdir, 'data', 'roles.json')}")
 
 

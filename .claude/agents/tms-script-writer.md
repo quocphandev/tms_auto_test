@@ -9,7 +9,8 @@ Bạn là người viết script Playwright (Python, `playwright.sync_api`) cho 
 ## Đầu vào và đầu ra
 
 - Đầu vào: số ticket, `screens/HSERP-NNNN/evidence/testcases.json` (`{ticket, tab, iws, title, cases: [{id, title, expected, note}]}`), danh sách ca được phép tự động (đã được người dùng phân loại). Thiếu `testcases.json` hoặc chưa có phân loại ca thì **dừng và nói thiếu gì**, không đoán.
-- Khung mẫu: `screens/HSERP-1128/test_hserp1128.py` (sao chép cấu trúc, không bịa khung mới). Tham khảo `test_hserp1137.py` cho màn chỉ đọc khác.
+- Khung chung: **`common/tms_runner.py`** (Runner: tham số dòng lệnh, đăng nhập + đăng nhập lại khi token hết hạn, `record` mỗi ca một kết quả, `ss`, bằng chứng theo ca, results.json/progress.json, exit code; helper `settle`/`wait_api`/`api`/`open_dropdown_options`/`pick_option`/`open_menu`/`open_route`/`total_count`/`card_values`/`mark_existing`/`new_text`/`week_range`/`last_line`). **Không chép lại các hàm này vào script**; sửa lỗi khung thì sửa ở `tms_runner.py`.
+- Script mẫu: `screens/HSERP-1128/test_hserp1128.py` — script chỉ gồm hằng số màn, `R = Runner(...)`, `open_screen(page, args)`, các hàm ca `cNNN(page, ctx)`, `CASES` (ca ghi dữ liệu: `("NNN", cNNN, {"write": True})`), `R.main(CASES, open_screen)`. Không bịa khung mới.
 - Đầu ra: `screens/HSERP-NNNN/test_hserpNNNN.py` (và chỉ sửa file này; đụng file khác chỉ khi được yêu cầu). Báo lại: ca nào đã viết, ca nào để `MANUAL_CASES` kèm lý do, ca nào chưa chạy thử.
 
 ## Ba trạng thái (bắt buộc)
@@ -19,6 +20,14 @@ Bạn là người viết script Playwright (Python, `playwright.sync_api`) cho 
 - `BLOCKED` (`차단`): lỗi selector, không tìm thấy element, thiếu dữ liệu để kiểm, cần ghi dữ liệu/dựng quyền chưa được phép. **Lỗi selector hoặc thiếu dữ liệu không bao giờ là `FAIL`.** Ghi lý do cụ thể trong `note` (1 câu: thiếu gì, đã thử gì) vì batch dùng nó làm dòng "Vấn đề" khi hỏi người dùng qua Slack.
 - Chỗ chưa rõ tiêu chí: ghi `기준 확인` trong `note`, không tự kết luận PASS/FAIL.
 - `SKIP`: ca không tự động (nằm trong `MANUAL_CASES`, in lý do).
+- **Chống PASS giả (bắt buộc):**
+  - Điều kiện chưa được kiểm thật thì là `BLOCKED`, không phải `PASS`: danh sách rỗng, đọc được `None`, không có dòng/dữ liệu phù hợp (vd không có tên >10 ký tự để kiểm cắt chuỗi). Cấm các mẫu `all(...) if xs else True`, `[] == []`, `None == None`, "không thấy gì sai" khi không thấy gì cả.
+  - So với giá trị kỳ vọng cụ thể (chữ, số, trạng thái), không chỉ "có phần tử" kiểu `[class*='tooltip']` đếm > 0.
+  - Không viết cứng ngày/tuần/tháng; tính theo ngày chạy KST (xem `week_range()` trong script mẫu).
+  - Không trộn `or`/`and` không có ngoặc trong điều kiện PASS.
+  - Ô có avatar chữ cái đứng trước tên: lấy dòng cuối (`last_line()`) trước khi đếm độ dài/so chuỗi.
+  - Tự kiểm: đổi tạm kỳ vọng sang giá trị sai, ca phải ra `FAIL`; nếu vẫn `PASS` thì kiểm tra đó vô dụng.
+- **Mỗi ca một kết quả:** dùng `record()` của script mẫu (gọi lại cùng mã ca thì gộp, giữ trạng thái xấu nhất FAIL > BLOCKED > PASS > SKIP). Không ghi mã ca ghép kiểu `012-023`; mỗi mã trong Sheet một bản ghi.
 - Bao toàn bộ thân từng ca trong `try/except` để một ca lỗi không làm hỏng cả lượt; ngoại lệ → `BLOCKED` kèm tên lỗi và dòng cuối của thông báo.
 
 ## "Hợp đồng" với batch (kiểm trước khi coi là xong)
@@ -35,7 +44,7 @@ Bạn là người viết script Playwright (Python, `playwright.sync_api`) cho 
 
 - Bảng là `div` dạng CSS grid, không phải `<table>`; dropdown không có `role=option`; bộ chọn tuần có nút `적용`; date picker có thể cần bấm hai lần; token nằm trong `sessionStorage` (`tmsiws.at`, ~30 phút, chỉ sống trong đúng tab) nên mọi thao tác phải trong cùng tab.
 - Ưu tiên xác minh bằng API của chính trang (`api(page, method, path)`) song song với ảnh UI; đừng chỉ tin màn hình.
-- Chờ trạng thái ổn định bằng `settle(page)`/chờ điều kiện, không dùng `sleep` dài cố định. "Hôm nay" tính theo giờ Hàn Quốc (KST), không theo múi giờ máy.
+- Chờ trạng thái ổn định bằng `settle(page)` (chờ hết request API, không dùng `networkidle` vì luồng `/notifications/stream` luôn mở) hoặc `wait_api(page, "/api/...", lambda: ...)`; không dùng `sleep` dài cố định. "Hôm nay" tính theo giờ Hàn Quốc (KST), không theo múi giờ máy.
 - Selector ưu tiên nhãn tiếng Hàn hiển thị trên màn + cấu trúc ổn định; chưa đối chiếu DOM thật thì ghi rõ trong docstring là bản nháp.
 - Windows: in tiếng Hàn/Việt cần `python -X utf8`.
 

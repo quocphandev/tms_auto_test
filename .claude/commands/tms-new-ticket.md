@@ -13,7 +13,7 @@ Mặc định **chỉ đọc**: không dùng `--allow-create`, không tạo dữ
 1. **Xác định ticket.** Cần số ticket. Chưa có mã IWS hoặc tên tab thì tra: tab Sheet có tên chứa số ticket (vd `HSERP- 1128 (011)`). Nếu `screens/HSERP-<số>/` đã có script thì **dừng và hỏi** (không ghi đè).
 2. **Đọc testcase** như `/tms-qa-test` bước 1-3 (Sheet mặc định trong `CLAUDE.md`, header là dòng chứa `Test case ID`; Jira gồm toàn bộ comment; Figma nếu có, kiểm node đúng màn). Lưu snapshot `screens/HSERP-<số>/evidence/testcases.json` theo mẫu của HSERP-1128.
 3. **Phân loại từng ca:** tự động được (chỉ đọc) · cần ghi dữ liệu · cần nhiều tài khoản/quyền · cần xem bằng mắt/đổi giờ máy · thiếu dữ liệu. Trình bày bảng phân loại cho người dùng **và chờ xác nhận** trước khi viết script. Chỉ nhóm đầu vào danh sách `auto`; còn lại vào `manual` kèm lý do.
-4. **Tạo khung** (có thể giao cho agent `tms-script-writer`, đã biết quy ước ba trạng thái và hợp đồng batch; vẫn sao chép từ `screens/HSERP-1128/test_hserp1128.py`, không tự bịa khung mới):
+4. **Tạo khung** (có thể giao cho agent `tms-script-writer`, đã biết quy ước ba trạng thái và hợp đồng batch; dùng khung chung `common/tms_runner.py` theo đúng hình dạng `screens/HSERP-1128/test_hserp1128.py`, không chép lại hàm khung, không tự bịa khung mới):
    - `screens/HSERP-<số>/test_hserp<số>.py` (sửa docstring: ticket, màn, nguồn Sheet/tab/Figma, PHẠM VI; đổi `MENU_GROUP`, `MENU_LABEL`, danh sách ca, `MANUAL_CASES`). Giữ phần `sys.path` trỏ `common/` và `import tms_auth`.
    - `screens/HSERP-<số>/evidence/README.md` (theo mẫu HSERP-1128).
    - Thư mục `evidence/runs/` tạo khi script chạy lần đầu.

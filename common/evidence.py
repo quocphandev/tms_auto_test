@@ -179,10 +179,6 @@ class Recorder:
         ctx = self.browser.new_context(viewport=self.viewport, locale=self.locale, timezone_id=self.tz,
                                        record_video_dir=tmp, record_video_size=self.viewport)
         ctx.add_init_script(OVERLAY_JS)
-        try:
-            ctx.tracing.start(screenshots=True, snapshots=True, sources=False)
-        except Exception:  # noqa: BLE001
-            pass
         if self.token:
             tok = self.token.replace("\\", "\\\\").replace("'", "\\'")
             org = self.base.replace("\\", "\\\\").replace("'", "\\'")
@@ -195,6 +191,10 @@ class Recorder:
                 self._ensure_logged_in(page)
             except Exception as e:  # noqa: BLE001  (goto lỗi/timeout: để ca tự báo BLOCKED, không làm chết cả lần chạy)
                 print(f"    [cảnh báo] {tc}: không vào được trang đầu ({str(e)[:100]})")
+            try:  # trace bắt đầu SAU khi (tự) đăng nhập lại: mật khẩu điền vào form không lọt vào trace
+                ctx.tracing.start(screenshots=True, snapshots=True, sources=False)
+            except Exception:  # noqa: BLE001
+                pass
             yield cs
         finally:
             vid = ""

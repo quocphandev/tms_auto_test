@@ -100,12 +100,15 @@ def read_cases(path: str) -> dict:
         return {}
     items = d.get("results") if isinstance(d, dict) else d
     out = {}
+    sev = {"SKIP": 0, "PASS": 1, "BLOCKED": 2, "FAIL": 3}  # cùng một ca ghi nhiều lần -> giữ trạng thái xấu nhất, không để FAIL bị đè
     for r in items or []:
         if isinstance(r, dict):
             key = r.get("tc") or r.get("id") or r.get("case") or r.get("name")
             st = r.get("status")
             if key and st:
-                out[str(key)] = str(st)
+                k, s = str(key), str(st)
+                if k not in out or sev.get(s, 2) > sev.get(out[k], 2):
+                    out[k] = s
     return out
 
 
