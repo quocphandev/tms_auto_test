@@ -1,0 +1,19 @@
+# Thư viện Python cho dự án TMS/IWS QA.
+# Cài:   python -m pip install -r requirements.txt
+#        python -m playwright install chromium
+# Slack dùng urllib có sẵn của Python, không cần thư viện riêng.
+
+# Chạy script màn hình (screens/*, common/)
+playwright>=1.40
+
+# Google Drive / Sheet (batch/google_auth.py, google_login.py, sheet_sync.py, publish_sheet.py, publish_evidence.py)
+google-api-python-client>=2.100
+google-auth>=2.20
+google-auth-oauthlib>=1.0
+requests>=2.31          # google.auth.transport.requests (google_auth.py)
+
+# batch/plan.py import ngay đầu file (thiếu thì run_batch.py không chạy)
+openpyxl>=3.1
+
+# Test đơn vị (tests/)
+pytest>=7.4

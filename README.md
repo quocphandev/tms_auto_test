@@ -14,6 +14,8 @@ QA tự động cho web TMS/IWS (HSEP, môi trường Test). Quy tắc bắt bu�
 
 ## Cách chạy
 
+Cài một lần: `python -m pip install -r requirements.txt` rồi `python -m playwright install chromium`.
+
 ```
 cd screens/HSERP-1128
 python test_hserp1128.py [--cases 004,007] [--account TRANG] [--manual-login] [--headless] [--allow-create]

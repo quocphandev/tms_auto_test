@@ -19,7 +19,7 @@ Sau khi người dùng **đã duyệt kết quả** của `/tms-qa-run`: upload 
 
 ## Quy trình (bắt buộc đúng thứ tự)
 
-1. Kiểm cấu hình: `python common/tms_config.py` (cần `QA_SHEET_URL`, `QA_DRIVE_FOLDER_URL` trong `.env`). Chưa đăng nhập Google → bảo người dùng chạy `! python batch/google_login.py`. Thiếu thư viện → `pip install google-api-python-client google-auth-oauthlib`.
+1. Kiểm cấu hình: `python common/tms_config.py` (cần `QA_SHEET_URL`, `QA_DRIVE_FOLDER_URL` trong `.env`). Chưa đăng nhập Google → bảo người dùng chạy `! python batch/google_login.py`. Thiếu thư viện → `python -m pip install -r requirements.txt`.
 2. **Xem trước, chưa ghi gì:**
    ```
    python -X utf8 batch/publish_sheet.py --ticket HSERP-1128 [--run <lần chạy>] [--cases 001,005] [--round N]

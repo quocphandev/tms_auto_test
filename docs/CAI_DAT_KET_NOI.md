@@ -270,7 +270,7 @@ Hệ quả của OAuth cần biết:
 ### 2. Chuẩn bị
 
 - Tài khoản Google **công ty** (cùng tài khoản mở được Google Sheet testcase).
-- Python đã cài thư viện: `pip install google-api-python-client google-auth google-auth-oauthlib`
+- Python đã cài thư viện: `python -m pip install -r requirements.txt` (ở thư mục gốc dự án)
 - Thư mục cất file bí mật **ngoài OneDrive**: `C:\Users\<tên>\.tms_qa\`
 
 ---

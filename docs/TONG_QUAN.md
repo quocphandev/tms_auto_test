@@ -46,7 +46,7 @@ Nguyên tắc bất biến: mặc định **chỉ đọc** trên web test (ghi d
 ## 2. Cấu hình bắt buộc
 
 ### 2.1 Cài đặt một lần
-1. Python 3.11+ và: `pip install playwright pytest openpyxl google-api-python-client google-auth-oauthlib` rồi `playwright install chromium`.
+1. Python 3.11+ và: `python -m pip install -r requirements.txt` rồi `python -m playwright install chromium`.
 2. Claude Code CLI (`claude`) — batch dùng để viết báo cáo, sinh script, sửa ca BLOCKED.
 3. Chạy mọi lệnh Python bằng `python -X utf8 …` (tránh lỗi mã hoá tiếng Hàn/Việt trên Windows).
 

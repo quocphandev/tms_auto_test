@@ -46,9 +46,9 @@ Ghi chú tiếng Hàn: 통과 (đạt) · 실패 (lỗi) · 차단 (bị chặn)
 
 #### 1.1 Yêu cầu
 - Windows, Python 3 (chỉ đã chạy thử trên Python 3.14; chưa kiểm tra phiên bản tối thiểu), kết nối mạng mở được web TMS.
-- Cài thư viện (chưa có file `requirements.txt`, nên cài tay):
+- Cài thư viện từ `requirements.txt` ở thư mục gốc:
   ```powershell
-  pip install playwright google-api-python-client google-auth-oauthlib openpyxl pytest
+  python -m pip install -r requirements.txt
   python -m playwright install chromium
   ```
 - Claude Code (lệnh `claude`) đã đăng nhập: batch dùng nó để viết báo cáo và sinh script. Kiểm tra: `claude --version`.
