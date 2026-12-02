@@ -211,13 +211,14 @@ def attach_report(cfg: dict, nt, res: dict, label: str, tab: str, run_dirs: list
             _ledger(nt, label, "report", None, note="kết quả không đổi, không viết lại")
             return
     nt.state["current"] = f"{label} (đang viết báo cáo)"
+    t0 = time.time()
     try:
         r = report_gen.generate(label, tab, run_dirs, cfg)
     except Exception as e:  # noqa: BLE001
         r = {"ok": False, "ai": False, "html": "", "usage": None, "turns": 0, "note": f"lỗi khi viết báo cáo: {type(e).__name__}"}
     res["report"] = r
     u = r.get("usage")
-    _ledger(nt, label, "report", u, r.get("turns", 0), "" if u else (r.get("note") or "")[:80])
+    _ledger(nt, label, "report", u, r.get("turns", 0), "" if u else (r.get("note") or "")[:80], time.time() - t0)
     if u:
         base = res.get("ai_tokens") or {"in": 0, "out": 0}
         res["ai_tokens"] = {"in": base["in"] + u["in"], "out": base["out"] + u["out"]}
@@ -443,10 +444,17 @@ STEP_NAME = {k: n for k, n, _ in TOKEN_STEPS}
 
 
 def _blank_tok() -> dict:
-    return {"in": 0, "out": 0, "cache_read": 0, "cost": 0.0, "turns": 0, "calls": 0, "note": ""}
+    return {"in": 0, "out": 0, "cache_read": 0, "cost": 0.0, "turns": 0, "calls": 0, "sec": 0.0, "note": ""}
 
 
-def ledger_add(ledger: list, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "") -> dict:
+def fmt_dur(sec: float) -> str:
+    sec = int(round(sec or 0))
+    h, rem = divmod(sec, 3600)
+    m, s_ = divmod(rem, 60)
+    return (f"{h} giờ {m} phút" if h else f"{m} phút {s_} giây" if m else f"{s_} giây")
+
+
+def ledger_add(ledger: list, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "", sec: float = 0.0) -> dict:
     """Ghi token của MỘT lần gọi Claude vào sổ của lượt (cùng ticket + bước thì cộng dồn). usage = {in, out, cache_read, cost}."""
     e = next((x for x in ledger if x["ticket"] == ticket and x["step"] == step), None)
     if e is None:
@@ -458,6 +466,7 @@ def ledger_add(ledger: list, ticket: str, step: str, usage: dict | None, turns: 
     e["cache_read"] += int(u.get("cache_read", 0) or 0)
     e["cost"] = round(e["cost"] + float(u.get("cost", 0.0) or 0.0), 4)
     e["turns"] += int(turns or 0)
+    e["sec"] = round(e.get("sec", 0.0) + float(sec or 0.0), 1)
     e["calls"] += 1 if usage else 0
     if note:
         e["note"] = note
@@ -469,6 +478,7 @@ def ledger_sum(entries: list) -> dict:
     for e in entries:
         for k in ("in", "out", "cache_read", "turns", "calls"):
             s[k] += e.get(k, 0)
+        s["sec"] = round(s["sec"] + e.get("sec", 0.0), 1)
         s["cost"] = round(s["cost"] + e.get("cost", 0.0), 4)
     return s
 
@@ -480,6 +490,7 @@ def _tok_text(s: dict, md: bool = False) -> str:
         t += f" · ≈ ${s['cost']:.2f}"
     if s.get("turns"):
         t += f" · {s['turns']} lượt xử lý"
+    t += f" · ⏱ {fmt_dur(s.get('sec', 0))}"
     return t
 
 
@@ -490,12 +501,13 @@ def ledger_screen_lines(ledger: list, ticket: str, md: bool = False) -> list:
     for key, name, ai in TOKEN_STEPS:
         e = next((x for x in mine if x["step"] == key), None)
         used = (e["in"] + e["out"]) if e else 0
+        dur = f" · ⏱ {fmt_dur(e.get('sec', 0))}" if e else " · ⏱ 0 giây"
         if used:
             out.append(f"   • {name}: {_tok_text(e, md)}" + (f" — {e['note']}" if e.get("note") else ""))
         elif e and e.get("note"):
-            out.append(f"   • {name}: 0 ({e['note']})")
+            out.append(f"   • {name}: 0 ({e['note']}){dur}")
         else:
-            out.append(f"   • {name}: 0 ({'lượt này không cần' if ai else 'không dùng AI'})")
+            out.append(f"   • {name}: 0 ({'lượt này không cần' if ai else 'không dùng AI'}){dur}")
     out.append(f"   = Tổng màn này: {_tok_text(ledger_sum(mine), md)}")
     return out
 
@@ -545,10 +557,10 @@ def machine_today_line(cfg: dict, batch_total: int) -> str:
             f" → chạy tay ≈ {tokmod.fmt(max(day - batch_total, 0))}. Không cộng vào tổng batch.")
 
 
-def _ledger(nt, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = ""):
+def _ledger(nt, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "", sec: float = 0.0):
     led = getattr(nt, "tok_steps", None)
     if led is not None:
-        ledger_add(led, ticket, step, usage, turns, note)
+        ledger_add(led, ticket, step, usage, turns, note, sec)
 
 
 LABEL = {"continue": "tiếp", "skip": "bỏ qua", "stop": "dừng", "retry": "thử lại"}
@@ -1029,6 +1041,13 @@ class Notifier:
         if cum and (cum["in"] + cum["out"]) != used:
             lines.append(f"   Tích lũy qua các lượt chạy của màn này (phân tích + sinh script + báo cáo): {tokmod.fmt(cum['in'] + cum['out'])}.")
         if offer_text:
+            # Dòng token ngay trong câu hỏi upload: tổng token màn này đã tốn (0 nếu không gọi AI); bước upload tự nó luôn là 0
+            tot = ledger_sum([e for e in self.tok_steps if e["ticket"] == label])
+            n = tot["in"] + tot["out"]
+            tok_line = (f"• 🔢 Token đã tốn cho màn này: *{tokmod.fmt(n)}* (vào {tokmod.fmt(tot['in'])} · ra {tokmod.fmt(tot['out'])})" if n
+                        else "• 🔢 Token đã tốn cho màn này: *0*") + " · riêng bước upload: *0* (không gọi AI)" + f" · ⏱ Tổng thời gian xử lý màn này: *{fmt_dur(tot.get('sec', 0))}*"
+            head, sep, tail = offer_text.rpartition("\n\n↩️")
+            offer_text = (head + "\n" + tok_line + "\n\n↩️" + tail) if sep else (offer_text + "\n" + tok_line)
             lines += ["", offer_text]
         return self.say("\n".join(lines))
 
@@ -1317,9 +1336,10 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
         why = {info.get(k, {}).get("tc", k): (info.get(k, {}).get("note") or "BLOCKED, script không ghi rõ lý do") for k in fixable}
         nt.stage(f"Claude sửa {len(fixable)} ca BLOCKED (lượt {attempt}/{passes})")
         gcfg = {**cfg.get("gen", {}), "max_turns": rc.get("max_turns", 30), "timeout_min": rc.get("timeout_min", 20)}  # sửa ít ca: giới hạn lượt/thời gian nhỏ hơn sinh script
+        t_rep = time.time()
         out = script_gen.repair(ticket, tab, gcfg, g.get("session", ""), why, dl.timestamp() if dl else None)
         g["session"] = out.get("session") or g.get("session", "")
-        _gen_tokens(st, g, out, nt, ticket, "repair")
+        _gen_tokens(st, g, out, nt, ticket, "repair", time.time() - t_rep)
         repaired.extend(k for k in fixable if k not in repaired)
         _cases_cache.pop(job["script"], None)
         nt.stage(f"chạy lại {len(fixable)} ca đã sửa")
@@ -1341,10 +1361,10 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
 GEN_HOLD = ("ĐANG SINH", "CHỜ DUYỆT", "TỪ CHỐI", "LỖI")  # trạng thái sinh script khiến màn CHƯA được chạy chính thức
 
 
-def _gen_tokens(st: dict, g: dict, res: dict, nt=None, ticket: str = "", step: str = "gen") -> str:
+def _gen_tokens(st: dict, g: dict, res: dict, nt=None, ticket: str = "", step: str = "gen", sec: float = 0.0) -> str:
     """Cộng token của một lần gọi Claude (sinh script / sửa BLOCKED) vào tích lũy của màn và vào sổ token của lượt (bước `step`)."""
     if ticket:
-        _ledger(nt, ticket, step, res.get("usage"), res.get("turns", 0))
+        _ledger(nt, ticket, step, res.get("usage"), res.get("turns", 0), sec=sec)
     u = res.get("usage") or {}
     tin, tout = int(u.get("in", 0)), int(u.get("out", 0))
     cum = st.get("ai_tokens") or {"in": 0, "out": 0}
@@ -1408,6 +1428,7 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
     answers = dict(g.get("answers") or {})
     nt.state.update(current=f"{t} (sinh script)", glob="", since=time.time())
     nt.stage("Claude phân tích ca chưa rõ + sinh script")
+    t_gen = time.time()
     if answers and g.get("session"):
         # ---- có câu trả lời: chạy tiếp ĐÚNG phiên cũ, chỉ cho các ca được trả lời
         log(f"{t}: chạy tiếp phiên sinh script với {len(answers)} câu trả lời")
@@ -1433,7 +1454,7 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
             return True
         return False
     g["session"] = res.get("session") or g.get("session", "")
-    tok = _gen_tokens(st, g, res, nt, t, "gen")
+    tok = _gen_tokens(st, g, res, nt, t, "gen", time.time() - t_gen)
     _cases_cache.pop(p["script_rel"], None)  # script vừa đổi: hỏi lại danh sách ca
     k = script_gen.counts(t)
     waiting = [tc for tc, v in script_gen.read_cases(t).items() if (v or {}).get("status") == "waiting"]
@@ -1652,10 +1673,12 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
             n = len([c for c in target if c in got]) if target else len(got)
             return (f"\n• Ticket: {t} (tab Sheet: {tab or '-'})\n• Tiến độ ticket: {n}/{len(target) if target else '?'} ca"
                     + (f"; còn lại: {', '.join(rem[:15])}" if rem else ""))
+        t_run = time.time()
         res, stop_now = run_with_asking(job, cfg, outdir, dl, nt, extra, ctx)
+        run_sec = time.time() - t_run
         stop = stop or stop_now
         rt = res.get("ai_tokens") or {}
-        _ledger(nt, t, "run", rt if sum(rt.values()) else None)  # Playwright không gọi AI: thường 0 (số do script tự báo nếu có)
+        _ledger(nt, t, "run", rt if sum(rt.values()) else None, sec=run_sec)  # Playwright không gọi AI: thường 0 (số do script tự báo nếu có)
         if res["status"] == "SKIPPED":
             st["status"] = "CHẠY DỞ" if st["cases"] else "CHƯA CHẠY"
             st["note"] = res["note"]
@@ -1692,7 +1715,9 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
         offer = None
         if st["status"] == "XONG" and res["status"] == "DONE":
             nt.stage("tính việc upload Drive/Sheet")
+            t_up = time.time()
             offer = nt.prepare_offer(t, r["tab"], st, run_dirs_all)
+            _ledger(nt, t, "upload", None, sec=time.time() - t_up, note="mới tính trước, upload thật chạy sau khi bạn trả lời y")
         skips = {k: why for k, why in (st.get("skipped") or {}).items() if st["cases"].get(k) in ("SKIP", "SKIPPED")}
         all_tok = {"in": (st.get("ai_tokens") or {}).get("in", 0), "out": (st.get("ai_tokens") or {}).get("out", 0)}
         ts_done = nt.screen_done(res, t, outdir, done_text(st, target), all_tok if (len(st.get("runs", [])) > 1 or sum(all_tok.values()) != sum(tk.values())) else None,
