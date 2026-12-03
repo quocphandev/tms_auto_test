@@ -148,6 +148,21 @@ def evidence_text(files: list, links: dict, run_dir: str = "", preview: bool = T
     return "\n".join(out)
 
 
+def evidence_runs(files: list, links: dict, run_dir: str = "") -> list:
+    """Đoạn link cho ô Evidence ghi thật: [(vị trí bắt đầu theo UTF-16, độ dài, url)] — mỗi dòng 'tên: url' là một link bấm được riêng.
+    Phải khớp đúng văn bản evidence_text(preview=False) (cùng thứ tự, cùng file bị bỏ)."""
+    runs, pos = [], 0
+    for r in files:
+        link = links.get(r)
+        if not link:
+            continue
+        line = (drive_name(run_dir, r) if run_dir else os.path.basename(r)) + ": " + link
+        n = len(line.encode("utf-16-le")) // 2
+        runs.append((pos, n, link))
+        pos += n + 1  # +1 cho ký tự xuống dòng
+    return runs
+
+
 def pick_round_col(head: list, row: list, force: int | None = None) -> tuple:
     """Chọn cột Round để ghi cho 1 dòng. Trả về (chỉ số cột | -1, ghi chú).
     Mặc định: cột Round TRỐNG ĐẦU TIÊN SAU cột Round có chữ cuối cùng (không lấp ô trống nằm trước Round đã có)."""
@@ -255,7 +270,12 @@ def plan_case_writes(rows: list, items: list, tab: str, links: dict | None = Non
                 same = f"; kết quả giống Round {pn} ({pval}) nên không đổi" if pn and st == pval else ""
                 row_prev.append({"col": name, "value": val, "action": "giữ nguyên", "why": "ô đã có chữ" + same})
                 continue
-            out["writes"].append({"range": f"'{tab}'!{pub.col_letter(col)}{n}", "values": [[val]]})
+            w = {"range": f"'{tab}'!{pub.col_letter(col)}{n}", "values": [[val]]}
+            if name == "Evidence" and not preview:
+                runs = evidence_runs(it["files"], links, it["run_dir"])
+                if runs:
+                    w.update(runs=runs, row=n - 1, col=col)  # ghi bằng updateCells để mỗi dòng là link thật
+            out["writes"].append(w)
             wrote = True
             if old:
                 out["overwritten"] += 1
@@ -297,6 +317,36 @@ class CaseGoogle(pub.Google):
                 sent += 1
                 links[rel] = f.get("webViewLink", "")
         return {"links": links, "sent": sent, "skipped": skipped, "folder_link": folder_link}
+
+
+def write_cells(g, spreadsheet: str, tab: str, writes: list) -> None:
+    """Ghi RAW các ô thường; ô Evidence có `runs` ghi bằng updateCells + textFormatRuns (mỗi dòng 'tên: url' là hyperlink thật)."""
+    plain = [{"range": w["range"], "values": w["values"]} for w in writes if "runs" not in w]
+    rich = [w for w in writes if "runs" in w]
+    if plain:
+        g.sheets.spreadsheets().values().batchUpdate(spreadsheetId=spreadsheet, body={"valueInputOption": "RAW", "data": plain}).execute()
+    if not rich:
+        return
+    meta = g.sheets.spreadsheets().get(spreadsheetId=spreadsheet, fields="sheets.properties(sheetId,title)").execute()
+    sheet_id = next(s["properties"]["sheetId"] for s in meta["sheets"] if s["properties"]["title"] == tab)
+    reqs = []
+    for w in rich:
+        text = w["values"][0][0]
+        fmt_runs, pos = [], 0
+        for start, n, url in w["runs"]:
+            if start > pos:
+                fmt_runs.append({"startIndex": pos, "format": {}})
+            fmt_runs.append({"startIndex": start, "format": {"link": {"uri": url}}})
+            pos = start + n
+        if fmt_runs and fmt_runs[0]["startIndex"] != 0:
+            fmt_runs.insert(0, {"startIndex": 0, "format": {}})
+        if pos < len(text.encode("utf-16-le")) // 2:
+            fmt_runs.append({"startIndex": pos, "format": {}})
+        reqs.append({"updateCells": {
+            "rows": [{"values": [{"userEnteredValue": {"stringValue": text}, "textFormatRuns": fmt_runs}]}],
+            "fields": "userEnteredValue,textFormatRuns",
+            "start": {"sheetId": sheet_id, "rowIndex": w["row"], "columnIndex": w["col"]}}})
+    g.sheets.spreadsheets().batchUpdate(spreadsheetId=spreadsheet, body={"requests": reqs}).execute()
 
 
 def read_tab(g: "pub.Google", tab: str) -> list:
@@ -377,7 +427,7 @@ def publish(ticket: str, tab: str, screen: str, run_dirs: list, apply: bool = Fa
     up = g.upload_cases(screen, up_items, progress=progress) if up_items else {"links": {}, "sent": 0, "skipped": 0, "folder_link": ""}
     plan2 = plan_case_writes(rows, todo, tab, links=up["links"], force_round=round_force, preview=False)
     if plan2["writes"]:
-        g.sheets.spreadsheets().values().batchUpdate(spreadsheetId=cfg["sheet"], body={"valueInputOption": "RAW", "data": plan2["writes"]}).execute()
+        write_cells(g, cfg["sheet"], tab, plan2["writes"])
     out.update(sent=up["sent"], skipped_files=up["skipped"], folder_link=up.get("folder_link", ""), plan=plan2,
                written=len(plan2["writes"]), overwritten=plan2["overwritten"], kept=plan2["kept"])
     return out

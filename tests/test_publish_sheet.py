@@ -171,7 +171,7 @@ def test_khong_skip_upload_khi_doi_ket_qua_hoac_thieu_evidence():
 
 class FakeGoogle:
     def __init__(self):
-        self.uploaded, self.written = [], []
+        self.uploaded, self.written, self.rich = [], [], []
         self.cfg = {"sheet": "S", "folder": "F"}
 
         class _V:
@@ -190,9 +190,23 @@ class FakeGoogle:
                 s.o = outer
 
             def spreadsheets(s):
+                class _E:
+                    def __init__(self_, v=None):
+                        self_.v = v
+
+                    def execute(self_):
+                        return self_.v or {}
+
                 class _SS:
                     def values(_s):
                         return _V(s.o)
+
+                    def get(_s, **k):
+                        return _E({"sheets": [{"properties": {"sheetId": 5, "title": "T"}}]})
+
+                    def batchUpdate(_s, spreadsheetId, body):
+                        s.o.rich += body["requests"]
+                        return _E()
                 return _SS()
         self.sheets = _S(self)
 
@@ -222,7 +236,9 @@ def test_publish_end_to_end_voi_google_gia(tmp_path, monkeypatch):
     r = ps.publish("HSERP-9", "T", "Màn 9", [str(run)], apply=True, g=g)
     assert r["ok"] and r["skip_upload"] == ["TC_1"] and r["to_upload"] == ["TC_2"] and g.uploaded == ["TC_2"]
     got = sorted(w["range"].split("!")[1] for w in g.written)
-    assert "E3" in got and "D4" in got and "H4" in got   # TC_1: chỉ Round 2 · TC_2: Round 1 + Evidence
+    assert "E3" in got and "D4" in got   # TC_1: chỉ Round 2 · TC_2: Round 1 + Evidence
+    assert len(g.rich) == 1 and g.rich[0]["updateCells"]["start"]["rowIndex"] == 3   # Evidence TC_2 là link thật (updateCells)
+    assert "H4" not in got   # Evidence đi đường updateCells, không qua values.batchUpdate
     assert not any(c in ("H3",) for c in got)           # Evidence cũ của TC_1 giữ nguyên
     r2 = ps.publish("HSERP-9", "T", "Màn 9", [str(run)], apply=False, g=g)
     assert r2["ok"] and r2["files_n"] == 1
@@ -234,3 +250,34 @@ def test_exclude_bo_ca_da_skip_khoi_publish(tmp_path):
     (run / "data" / "results.json").write_text('{"run_at":"2026-11-30","results":[{"tc":"TC_1","status":"PASS"},{"tc":"TC_2","status":"BLOCKED","note":"x"}]}', encoding="utf-8")
     assert [i["tc"] for i in ps.collect_items("HSERP-X", [str(run)])] == ["TC_1", "TC_2"]
     assert [i["tc"] for i in ps.collect_items("HSERP-X", [str(run)], exclude={"2"})] == ["TC_1"]
+
+
+def test_evidence_runs_link_tung_dong():
+    files = ["video/TC_1.webm", "screenshots/TC_1/a.png"]
+    links = {"video/TC_1.webm": "https://d/v", "screenshots/TC_1/a.png": "https://d/a"}
+    text = ps.evidence_text(files, links, "runs/R1", preview=False)
+    runs = ps.evidence_runs(files, links, "runs/R1")
+    assert [text[s:s + n] for s, n, _ in runs] == text.split("\n")
+    assert [u for _, _, u in runs] == ["https://d/v", "https://d/a"]
+
+
+def test_write_cells_dung_updatecells_cho_evidence():
+    class Rq:
+        def __init__(s, v=None): s.v = v
+        def execute(s): return s.v
+    calls = {}
+    class Sp:
+        def get(s, **k): return Rq({"sheets": [{"properties": {"sheetId": 7, "title": "T"}}]})
+        def batchUpdate(s, **k): calls["rich"] = k["body"]; return Rq()
+        def values(s): return s
+    class Vals:
+        def batchUpdate(s, **k): calls["plain"] = k["body"]; return Rq()
+    sp = Sp(); sp.values = lambda: Vals()
+    g = type("G", (), {"sheets": type("S", (), {"spreadsheets": lambda self: sp})()})()
+    ps.write_cells(g, "SID", "T", [
+        {"range": "'T'!A1", "values": [["x"]]},
+        {"range": "'T'!H3", "values": [["n: https://d/v"]], "runs": [(0, 14, "https://d/v")], "row": 2, "col": 7}])
+    assert calls["plain"]["data"] == [{"range": "'T'!A1", "values": [["x"]]}]
+    u = calls["rich"]["requests"][0]["updateCells"]
+    assert u["start"] == {"sheetId": 7, "rowIndex": 2, "columnIndex": 7}
+    assert u["rows"][0]["values"][0]["textFormatRuns"] == [{"startIndex": 0, "format": {"link": {"uri": "https://d/v"}}}]
