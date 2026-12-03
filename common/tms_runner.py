@@ -39,7 +39,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tms_auth import auto_login, resolve_creds  # noqa: E402
-from evidence import PerCase  # noqa: E402
+from evidence import PerCase, reset_ops  # noqa: E402
 
 try:
     from tms_config import load as _load_cfg
@@ -322,11 +322,14 @@ class Runner:
         return code if code.startswith(self.prefix) or code == "LOGIN" else f"{self.prefix}{code}"
 
     def record(self, code: str, name: str, status: str, **details) -> None:
-        """Ghi kết quả một ca. MỖI CA MỘT BẢN GHI: gọi lại cùng mã thì gộp vào bản cũ, trạng thái = cái xấu nhất,
+        """Ghi kết quả một ca (FAIL + mark=selector: khoanh đỏ chỗ lỗi). MỖI CA MỘT BẢN GHI: gọi lại cùng mã thì gộp vào bản cũ, trạng thái = cái xấu nhất,
         chi tiết các lần sau lưu trong `steps` (batch đọc theo mã ca nên không được để FAIL bị đè)."""
         if status not in SEVERITY:
             raise ValueError(f"trạng thái không hợp lệ: {status}")
         k = self.key(code)
+        mark = details.pop("mark", None)   # selector/Locator chỗ lỗi: khoanh đỏ + nhãn rồi chụp (chỉ khi FAIL, chế độ per-case)
+        if status == "FAIL" and self.pc is not None and self.pc.cs is not None:
+            self.pc.cs.mark(mark, str(details.get("reason") or details.get("err") or name)[:60])
         print(f"  {MARK.get(status, '?')} {k} [{status}] {name}", details or "")
         prev = next((r for r in self.results if r["tc"] == k), None)
         end = round(time.time() - self._t0, 1) if self._t0 else 0.0
@@ -471,12 +474,13 @@ class Runner:
                     if open_screen is not None and not open_screen(pg, self.args):
                         self.record(code, "vào màn", "BLOCKED", reason="không vào được màn — kiểm tra menu/route (--path)")
                     else:
+                        reset_ops()  # bấm menu vào màn không tính là thao tác của ca
                         fn(pg, self.ctx)
                 if not any(r["tc"] == tc for r in self.results):
                     self.record(code, "ca không ghi kết quả", "BLOCKED", reason="hàm ca kết thúc mà không gọi record() — lỗi script")
             except Exception as e:  # noqa: BLE001
                 self.record(code, "lỗi script", "BLOCKED", err=f"{type(e).__name__}: {str(e)[:280]}")
-            self.pc.attach(tc)
+            self.pc.attach(tc, opt.get("evidence") or ("video" if opt.get("write") else "auto"))
         for code, (name, why) in self.manual.items():
             if want(code):
                 self.record(code, name, "SKIP", note=why)

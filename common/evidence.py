@@ -51,6 +51,26 @@ OVERLAY_JS = r"""
       setTimeout(() => { b.style.opacity = 0; setTimeout(() => b.remove(), 300); }, ms || 1300);
     } catch (e) {}
   };
+  window.__qaMark = (el, label) => {
+    try {
+      if (!el || !el.getBoundingClientRect) return;
+      el.scrollIntoView({block: 'center', inline: 'nearest'});
+      const r = el.getBoundingClientRect();
+      const b = document.createElement('div'); b.className = '__qa_err';
+      b.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:4px solid #ff0000;border-radius:4px;'
+        + 'box-shadow:0 0 0 3px #fff,0 0 14px 4px rgba(255,0,0,.7);left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:'
+        + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px';
+      document.documentElement.appendChild(b);
+      if (label) {
+        const t = document.createElement('div'); t.className = '__qa_err';
+        t.textContent = '\u2717 ' + label;
+        const below = r.top < 40;
+        t.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;background:#e00;color:#fff;font:bold 13px/1.3 sans-serif;'
+          + 'padding:3px 8px;border-radius:4px;max-width:520px;left:' + Math.max(4, r.left) + 'px;top:' + (below ? r.bottom + 8 : r.top - 30) + 'px';
+        document.documentElement.appendChild(t);
+      }
+    } catch (e) {}
+  };
   document.addEventListener('mousemove', place, true);
   document.addEventListener('mousedown', (e) => { place(e); window.__qaCursor && window.__qaCursor.classList.add('down'); window.__qaBox(e.target, 2000); }, true);
   document.addEventListener('mouseup', () => { window.__qaCursor && window.__qaCursor.classList.remove('down'); }, true);
@@ -60,6 +80,13 @@ OVERLAY_JS = r"""
 """
 
 _PATCHED = False
+_OPS = {"n": 0, "last": None}   # số thao tác thật trong ca hiện tại + locator thao tác gần nhất (vị trí lỗi mặc định)
+def reset_ops() -> None:
+    """Đếm lại từ 0: gọi sau khi đăng nhập/mở màn xong để thao tác chuẩn bị (bấm menu, điền form đăng nhập) không bị tính là thao tác của ca."""
+    _OPS["n"], _OPS["last"] = 0, None
+
+
+DYNAMIC_OPS = 3                 # >= ngần này thao tác (hoặc ca write) => ca ĐỘNG => bằng chứng là video; ít hơn => ảnh
 
 
 def install_locator_patch(pause_ms: int = 350):
@@ -72,6 +99,8 @@ def install_locator_patch(pause_ms: int = 350):
 
     def decorate(loc, pause):
         page = loc.page
+        _OPS["n"] += 1
+        _OPS["last"] = loc
         try:
             loc.scroll_into_view_if_needed(timeout=2000)
             box = loc.bounding_box(timeout=2000)
@@ -108,6 +137,8 @@ class CaseCtx:
         self.rec, self.tc, self.context, self.page = rec, tc, context, page
         self.n = 0
         self.files: list = []
+        self.marked: list = []   # ảnh đã khoanh đỏ chỗ lỗi
+        self.ops = 0
 
     def shot(self, label: str = "", full_page: bool = True) -> str:
         self.n += 1
@@ -124,6 +155,21 @@ class CaseCtx:
             print(f"    [ss-err] {fn}: {str(e)[:100]}")
             return ""
 
+    def mark(self, target=None, label: str = "") -> str:
+        """Khoanh đỏ GIỮ NGUYÊN + nhãn '✗ <label>' quanh chỗ lỗi rồi chụp ảnh (khung vẫn còn trên màn nên video cũng thấy).
+        target: Locator | selector (str) | None (= phần tử thao tác gần nhất). Không khoanh được thì vẫn chụp ảnh."""
+        try:
+            loc = self.page.locator(target).first if isinstance(target, str) else (target or _OPS["last"])
+            if loc is not None:
+                loc.evaluate("(el, t) => window.__qaMark && window.__qaMark(el, t)", (label or "LỖI")[:80], timeout=2500)
+                self.page.wait_for_timeout(1200)  # đủ lâu để video thấy khung
+        except Exception as e:  # noqa: BLE001
+            print(f"    [mark] không khoanh được: {str(e)[:80]}")
+        rel = self.shot("LOI_" + (label or "auto"), full_page=False)
+        if rel:
+            self.marked.append(rel)
+        return rel
+
 
 class Recorder:
     def __init__(self, browser, run_dir: str, base_url: str, token_key: str = "tmsiws.at", creds=None,
@@ -134,6 +180,9 @@ class Recorder:
         self.locale, self.tz, self.start_path = locale, timezone_id, start_path
         self.token = ""
         self.last_files: list = []
+        self.status_of = None   # callable(tc) -> trạng thái ca (PerCase gắn vào) để tự khoanh lỗi khi FAIL
+        self.last_ops = 0
+        self.last_marked: list = []
         for sub in ("screenshots", "video", "data", "trace", "report"):
             os.makedirs(os.path.join(run_dir, sub), exist_ok=True)
         for d in os.listdir(os.path.join(run_dir, "video")):
@@ -175,6 +224,8 @@ class Recorder:
     @contextmanager
     def case(self, tc: str):
         tmp = os.path.join(self.run_dir, "video", "_tmp_" + _safe(tc))
+        _OPS["n"], _OPS["last"] = 0, None
+        self.last_marked = []
         self.last_files = []  # không để dính danh sách của ca trước nếu ca này hỏng sớm
         ctx = self.browser.new_context(viewport=self.viewport, locale=self.locale, timezone_id=self.tz,
                                        record_video_dir=tmp, record_video_size=self.viewport)
@@ -191,6 +242,7 @@ class Recorder:
                 self._ensure_logged_in(page)
             except Exception as e:  # noqa: BLE001  (goto lỗi/timeout: để ca tự báo BLOCKED, không làm chết cả lần chạy)
                 print(f"    [cảnh báo] {tc}: không vào được trang đầu ({str(e)[:100]})")
+            reset_ops()
             try:  # trace bắt đầu SAU khi (tự) đăng nhập lại: mật khẩu điền vào form không lọt vào trace
                 ctx.tracing.start(screenshots=True, snapshots=True, sources=False)
             except Exception:  # noqa: BLE001
@@ -198,6 +250,16 @@ class Recorder:
             yield cs
         finally:
             vid = ""
+            try:  # còn trang sống: FAIL mà script chưa khoanh -> tự khoanh; chưa có ảnh nào (vd BLOCKED) -> chụp trạng thái
+                st = self.status_of(tc) if self.status_of else ""
+                if st == "FAIL" and not cs.marked:
+                    cs.mark(None, "lỗi")
+                elif not cs.files:
+                    cs.shot("trang_thai", full_page=False)
+            except Exception:  # noqa: BLE001
+                pass
+            cs.ops = _OPS["n"]
+            self.last_ops, self.last_marked = cs.ops, list(cs.marked)
             try:
                 ctx.tracing.stop(path=os.path.join(self.run_dir, "trace", f"{_safe(tc)}.zip"))
             except Exception:  # noqa: BLE001
@@ -248,6 +310,7 @@ class PerCase:
     def setup(self, browser, run_dir: str, base: str, token_key: str, creds, login_page) -> None:
         if self.enabled:
             self.rec = Recorder(browser, run_dir, base, token_key, creds, viewport=self.viewport)
+            self.rec.status_of = self._status
             self.rec.adopt_login(login_page)
 
     @contextmanager
@@ -269,9 +332,47 @@ class PerCase:
         self.cs.shot(re.sub(r"^C?\d{3}_(\d+_)?", "", name))
         return True
 
-    def attach(self, tc: str) -> None:
+    def _status(self, tc: str) -> str:
+        return next((r.get("status", "") for r in self.results if r.get("tc") == tc), "")
+
+    def attach(self, tc: str, mode: str = "auto") -> None:
+        """Gắn bằng chứng của ca: MỘT loại duy nhất (ảnh HOẶC video), xoá loại còn lại khỏi đĩa."""
         if self.rec is None:
             return
         for r in self.results:
             if r.get("tc") == tc:
-                r["evidence"] = list(self.rec.last_files)
+                r["evidence"] = finalize_files(self.rec.run_dir, self.rec.last_files, self.rec.last_marked,
+                                               r.get("status", ""), mode, self.rec.last_ops)
+                r["evidence_kind"] = "video" if any(f.endswith(".webm") for f in r["evidence"]) else ("shot" if r["evidence"] else "")
+
+
+def choose_kind(status: str, mode: str, ops: int) -> str:
+    """'shot' | 'video' | '' — mỗi ca đúng MỘT loại. BLOCKED/SKIP: ảnh/không có; còn lại theo mode (shot|video) hoặc auto (đủ thao tác => video)."""
+    if status == "SKIP":
+        return ""
+    if status == "BLOCKED":
+        return "shot"
+    if mode in ("shot", "video"):
+        return mode
+    return "video" if ops >= DYNAMIC_OPS else "shot"
+
+
+def finalize_files(run_dir: str, files: list, marked: list, status: str, mode: str, ops: int) -> list:
+    """Lọc danh sách file của ca theo choose_kind và xoá file loại bị bỏ. Ảnh: ưu tiên ảnh khoanh đỏ (nếu có), không thì 2 ảnh cuối."""
+    kind = choose_kind(status, mode, ops)
+    imgs = [f for f in files if f.endswith(".png")]
+    vids = [f for f in files if f.endswith(".webm")]
+    if kind == "video" and vids:
+        keep, drop = vids, imgs
+    else:
+        kind = "shot"
+        keep = [f for f in imgs if f in marked] or imgs[-2:]
+        drop = vids + [f for f in imgs if f not in keep]
+        if status == "SKIP":
+            keep, drop = [], vids + imgs
+    for f in drop:
+        try:
+            os.remove(os.path.join(run_dir, *f.split("/")))
+        except OSError:
+            pass
+    return keep

@@ -281,3 +281,38 @@ def test_write_cells_dung_updatecells_cho_evidence():
     u = calls["rich"]["requests"][0]["updateCells"]
     assert u["start"] == {"sheetId": 7, "rowIndex": 2, "columnIndex": 7}
     assert u["rows"][0]["values"][0]["textFormatRuns"] == [{"startIndex": 0, "format": {"link": {"uri": "https://d/v"}}}]
+
+
+# ---- mỗi ca chỉ MỘT loại bằng chứng (ảnh HOẶC video) ----
+def _mk(tmp_path, names):
+    for n in names:
+        f = tmp_path / n
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x")
+    return str(tmp_path)
+
+
+def test_case_files_never_both(tmp_path):
+    rd = _mk(tmp_path, ["video/TC_1.webm", "screenshots/TC_1/TC_1_01_a.png", "screenshots/TC_1/TC_1_02_b.png"])
+    lst = ["video/TC_1.webm", "screenshots/TC_1/TC_1_01_a.png", "screenshots/TC_1/TC_1_02_b.png"]
+    out = ps.case_files(rd, "TC_1", lst, "PASS")
+    assert out == ["video/TC_1.webm"]
+
+
+def test_case_files_blocked_and_marked_prefer_image(tmp_path):
+    rd = _mk(tmp_path, ["video/TC_1.webm", "screenshots/TC_1/TC_1_01_a.png", "screenshots/TC_1/TC_1_02_LOI_x.png"])
+    out = ps.case_files(rd, "TC_1", [], "FAIL")
+    assert out == ["screenshots/TC_1/TC_1_02_LOI_x.png"]
+    assert ps.case_files(rd, "TC_1", [], "BLOCKED") == ["screenshots/TC_1/TC_1_02_LOI_x.png"]
+
+
+def test_finalize_files_one_kind(tmp_path):
+    sys.path.insert(0, os.path.join(ROOT, "common"))
+    import evidence as ev
+    files = ["screenshots/TC_1/TC_1_01_a.png", "screenshots/TC_1/TC_1_02_LOI_x.png", "video/TC_1.webm"]
+    rd = _mk(tmp_path, files)
+    assert ev.finalize_files(rd, files, [files[1]], "FAIL", "auto", 1) == [files[1]]          # tĩnh -> ảnh khoanh đỏ
+    assert not (tmp_path / "video" / "TC_1.webm").exists()
+    rd = _mk(tmp_path, files)
+    assert ev.finalize_files(rd, files, [], "PASS", "auto", 5) == ["video/TC_1.webm"]          # động -> video
+    assert not (tmp_path / "screenshots" / "TC_1" / "TC_1_01_a.png").exists()

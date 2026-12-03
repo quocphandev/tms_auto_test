@@ -55,8 +55,13 @@ def list_runs(ticket: str) -> list:
 
 
 def has_case_evidence(run_dir: str) -> bool:
+    """Có bằng chứng theo ca: video/<TC>.webm (ca động) HOẶC ảnh screenshots/<TC>/*.png (ca tĩnh — nay không còn video)."""
     vd = os.path.join(run_dir, "video")
-    return os.path.isdir(vd) and any(re.match(r"^[\w\-]+\.webm$", f) and f != "full_run.webm" for f in os.listdir(vd))
+    if os.path.isdir(vd) and any(re.match(r"^[\w\-]+\.webm$", f) and f != "full_run.webm" for f in os.listdir(vd)):
+        return True
+    sd = os.path.join(run_dir, "screenshots")
+    return os.path.isdir(sd) and any(os.path.isdir(os.path.join(sd, d)) and any(f.lower().endswith(".png") for f in os.listdir(os.path.join(sd, d)))
+                                     for d in os.listdir(sd))
 
 
 def pick_runs(ticket: str, spec: str = "") -> list:
@@ -73,8 +78,10 @@ def pick_runs(ticket: str, spec: str = "") -> list:
     return good[-1:] if good else []
 
 
-def case_files(run_dir: str, tc: str, listed: list) -> list:
-    """Ảnh/video của ca: ưu tiên danh sách `evidence` trong results.json; thiếu thì quét screenshots/<TC>/ và video/<TC>.webm. Chỉ ảnh/video."""
+def case_files(run_dir: str, tc: str, listed: list, status: str = "") -> list:
+    """Bằng chứng của ca — MỘT loại duy nhất (ảnh HOẶC video). Ưu tiên danh sách `evidence` trong results.json (đã lọc sẵn khi chạy per-case);
+    thiếu thì quét screenshots/<TC>/ và video/<TC>.webm. Lượt cũ có cả hai: BLOCKED -> ảnh; còn lại -> ảnh khoanh đỏ (LOI_) nếu có,
+    không thì video (ca nhiều thao tác) hoặc 2 ảnh cuối."""
     rels = [r for r in (listed or []) if os.path.isfile(os.path.join(run_dir, *r.split("/")))]
     if not rels:
         d = os.path.join(run_dir, "screenshots", tc)
@@ -83,7 +90,19 @@ def case_files(run_dir: str, tc: str, listed: list) -> list:
         if os.path.isfile(os.path.join(run_dir, "video", f"{tc}.webm")):
             rels.append(f"video/{tc}.webm")
     rels = [r for r in rels if os.path.splitext(r)[1].lower() in pub.MEDIA_EXT]
-    return sorted(rels, key=lambda r: (0 if r.startswith("video/") else 1, r))  # video trước, rồi ảnh theo số thứ tự
+    vids = [r for r in rels if r.startswith("video/")]
+    imgs = sorted(r for r in rels if not r.startswith("video/"))
+    if vids and imgs:  # không bao giờ ghi cả hai
+        red = [r for r in imgs if "_LOI_" in r]
+        if status == "BLOCKED" or red:
+            vids = []
+            imgs = red or imgs[-1:]
+        else:
+            imgs = []
+    elif imgs:
+        red = [r for r in imgs if "_LOI_" in r]
+        imgs = red or imgs[-2:]
+    return vids or imgs
 
 
 def run_date(rd: str, data: dict) -> datetime:
@@ -124,7 +143,7 @@ def collect_items(ticket: str, run_dirs: list, only: list | None = None, when: d
                 note += " · 기준 확인 (chưa rõ tiêu chí, xem báo cáo)"
             out[tc] = {"tc": tc, "status": st, "role": role, "type": str((tcs.get(tc) or {}).get("type") or ""),
                        "result": (f"[QA-AI {d:%Y-%m-%d}] {st}" + (f" — {detail}" if detail else ""))[:300] if st in pub.NOTE_STATES else "",
-                       "note": note[:250], "date": f"{d:%Y.%m.%d}", "files": case_files(rd, tc, r.get("evidence") or []), "run_dir": rd}
+                       "note": note[:250], "date": f"{d:%Y.%m.%d}", "files": case_files(rd, tc, r.get("evidence") or [], st), "run_dir": rd}
     return [out[k] for k in sorted(out)]
 
 
@@ -480,7 +499,7 @@ def main() -> int:
         return 2
     runs = pick_runs(a.ticket, a.run)
     if not runs:
-        print(f"Không có lần chạy nào của {a.ticket} có bằng chứng theo ca (video/<TC>.webm). Chạy trước với --evidence per-case.")
+        print(f"Không có lần chạy nào của {a.ticket} có bằng chứng theo ca (video/<TC>.webm hoặc screenshots/<TC>/). Chạy trước với --evidence per-case.")
         return 1
     only = [c.strip() for c in a.cases.split(",") if c.strip()] or None
     items = collect_items(a.ticket, runs, only)

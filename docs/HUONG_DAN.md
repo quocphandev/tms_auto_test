@@ -823,3 +823,17 @@ Xem thử không gọi Google/Slack: `python batch/publish_evidence.py --ticket 
 - Đường hỏi-đáp theo ca đã thử trên Slack thật với `b`; `d`, thông tin bổ sung và tin `🕓` mới thử với Slack giả.
 - 4 lệnh slash và agent chưa được chạy thử trên một ticket thật.
 - `/tms-cleanup` chưa có script riêng nên lần đầu có thể phải dò theo từng màn.
+
+## Bằng chứng theo ca: chỉ MỘT loại (ảnh HOẶC video)
+
+Chạy `--evidence per-case`: mỗi ca chỉ giữ và đăng đúng một loại lên Drive/Sheet.
+
+| Ca | Loại giữ lại |
+|---|---|
+| Tĩnh (ít hơn 3 thao tác: xem hiển thị, nhãn, cột…) | ảnh (FAIL: ảnh khoanh đỏ chỗ lỗi + nhãn) |
+| Động (≥ 3 thao tác, hoặc ca `write`) | video (FAIL: khung đỏ + nhãn `✗ lỗi` giữ trên màn) |
+| BLOCKED | 1 ảnh trạng thái |
+
+- Ép loại theo ca: `CASES = [("010", c010, {"evidence": "shot"}), ("039", c039, {"write": True})]` (`"shot"` | `"video"`; `write` mặc định là video).
+- Chỉ rõ chỗ lỗi: `record("010", "...", "FAIL", reason="...", mark="css-selector-hoặc-Locator")`. Không truyền `mark` thì tự khoanh phần tử thao tác cuối.
+- Ngưỡng "động": `DYNAMIC_OPS` trong `common/evidence.py`. Loại bị bỏ bị xoá khỏi thư mục lần chạy (trace vẫn còn).
