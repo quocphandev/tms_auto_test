@@ -98,8 +98,12 @@
     "sheet_sync": true,
     "max_screens_per_run": 1,
     "max_questions": 8,
-    "max_turns": 80,
-    "timeout_min": 60,
+    "max_turns": 120,
+    "turns_per_case": 4,
+    "max_turns_cap": 400,
+    "batch_cases": 20,
+    "max_rounds": 6,
+    "timeout_min": 120,
     "poll_s": 30,
     "claude_bin": null,
     "model": null,
@@ -110,7 +114,8 @@
     }
   },
   "repair": {
-    "max_passes": 1,
+    "max_passes": 3,
+    "max_per_case": 3,
     "_ghi_chu": "Ca BLOCKED sau lượt chạy chính thức: Claude sửa tối đa N lượt rồi chạy lại đúng các ca đó; còn BLOCKED -> SKIP. 0 = tắt."
   },
   "conflicts": {

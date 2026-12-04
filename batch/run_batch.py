@@ -19,6 +19,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -43,43 +44,89 @@ import publish_sheet as psheet  # noqa: E402  (đưa bằng chứng theo ca lên
 import sheet_sync  # noqa: E402  (bước ①: đọc testcase từ Google Sheet -> testcases.json)
 import script_gen  # noqa: E402  (bước ②: Claude chạy ngầm sinh script, hỏi từng ca qua Slack)
 
+# --- phần đã tách ra module riêng (giữ nguyên hành vi; nhập lại để các tên cũ vẫn dùng được: run_batch.log, run_batch.ledger_add, ...) ---
+from run_helpers import (  # noqa: E402,F401
+    log,
+    parse_windows,
+    current_window_end,
+    run_dir_from_file,
+    read_cases,
+    report_link,
+    read_case_info,
+    case_key,
+    eff_account,
+    read_ai_tokens,
+    previous_cases,
+    counts_of,
+    done_text,
+    row_updates,
+    merge_cases,
+    _stub,
+    log_tail,
+    should_rerun,
+    UNREPAIRABLE,
+    unrepairable,
+    GEN_HOLD,
+    LABEL,
+    EMOJI,
+    TERMINAL,
+    FileLock,
+)
+from run_ledger import (  # noqa: E402,F401
+    TOKEN_STEPS,
+    STEP_NAME,
+    _blank_tok,
+    fmt_dur,
+    ledger_add,
+    ledger_sum,
+    _tok_text,
+    ledger_screen_lines,
+    ledger_run_lines,
+    ledger_fill,
+    machine_today_line,
+    _ledger,
+)
+from run_summary import (  # noqa: E402,F401
+    write_summary,
+)
 
-def log(msg: str):
-    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
-
-def parse_windows(specs):
-    out = []
-    for s in specs:
-        a, b = s.split("-")
-        out.append((datetime.strptime(a.strip(), "%H:%M").time(), datetime.strptime(b.strip(), "%H:%M").time()))
-    return out
-
-
-def current_window_end(now: datetime, windows):
-    """Trả về mốc kết thúc của khung chứa `now`, hoặc None nếu ngoài mọi khung."""
-    for start, end in windows:
-        s = now.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)
-        e = now.replace(hour=end.hour, minute=end.minute, second=0, microsecond=0)
-        if s <= now < e:
-            return e
-    return None
-
-
-def run_dir_from_file(results_file: str) -> str:
-    """Thư mục của lượt chạy từ đường dẫn results.json: cấu trúc mới runs/<lượt>/data/results.json -> lên 2 cấp;
-    cấu trúc cũ auto_*/results.json -> lên 1 cấp (trước đây luôn lên 2 cấp nên màn cũ bị tính nhầm thành cả thư mục evidence)."""
-    if not results_file:
-        return ""
-    d = os.path.dirname(results_file)
-    return os.path.dirname(d) if os.path.basename(d).lower() == "data" else d
+def _pid_alive(pid: int) -> bool:
+    if not pid:
+        return False
+    try:
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                             creationflags=NO_WINDOW, timeout=5).stdout
+        return str(pid) in out
+    except Exception:  # noqa: BLE001  (không hỏi được tiến trình: coi như còn sống để an toàn, dựa vào tuổi file)
+        return True
 
 
 def acquire_lock() -> bool:
+    """Khoá một lượt batch. Khoá ghi PID: tiến trình còn sống -> không chạy chồng (tối đa 12h, phòng treo); tiến trình đã chết -> lấy lại ngay.
+    Khoá không đọc được PID thì dùng quy tắc cũ (còn mới < 3h = đang chạy). Tạo khoá bằng O_EXCL để hai tiến trình không cùng thắng."""
     if os.path.exists(LOCK):
-        if time.time() - os.path.getmtime(LOCK) < 3 * 3600:
-            return False  # lượt trước còn chạy (hoặc vừa chết < 3h)
-    with open(LOCK, "w", encoding="utf-8") as f:
+        age = time.time() - os.path.getmtime(LOCK)
+        pid = 0
+        try:
+            with open(LOCK, encoding="utf-8") as f:
+                pid = int((f.read().split() or ["0"])[0])
+        except (OSError, ValueError):
+            pid = 0
+        if pid:
+            if _pid_alive(pid) and age < 12 * 3600:
+                return False
+        elif age < 3 * 3600:
+            return False
+        try:
+            os.remove(LOCK)
+        except OSError:
+            return False
+    try:
+        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:
+        return False  # tiến trình khác vừa tạo khoá
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(f"{os.getpid()} {datetime.now().isoformat()}")
     return True
 
@@ -89,54 +136,6 @@ def release_lock():
         os.remove(LOCK)
     except OSError:
         pass
-
-
-def read_cases(path: str) -> dict:
-    """Đọc results.json của script test -> {mã ca: trạng thái}. Chịu được vài kiểu khoá khác nhau."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    items = d.get("results") if isinstance(d, dict) else d
-    out = {}
-    sev = {"SKIP": 0, "PASS": 1, "BLOCKED": 2, "FAIL": 3}  # cùng một ca ghi nhiều lần -> giữ trạng thái xấu nhất, không để FAIL bị đè
-    for r in items or []:
-        if isinstance(r, dict):
-            key = r.get("tc") or r.get("id") or r.get("case") or r.get("name")
-            st = r.get("status")
-            if key and st:
-                k, s = str(key), str(st)
-                if k not in out or sev.get(s, 2) > sev.get(out[k], 2):
-                    out[k] = s
-    return out
-
-
-def report_link(cfg: dict, path: str) -> str:
-    """Link bấm được trong Slack tới file báo cáo: <http://localhost:PORT/...|Mở báo cáo>. Không tạo được link -> '' (dùng đường dẫn thường)."""
-    rs = cfg.get("report_server", {})
-    if not rs.get("enabled", True) or not path:
-        return ""
-    port = int(rs.get("port", report_server.DEFAULT_PORT))
-    url = report_server.url_for(path, port)
-    if not url or not report_server.ensure_running(port):
-        return ""
-    return f"<{url}|Mở báo cáo>"
-
-
-def read_case_info(path: str) -> dict:
-    """results.json -> {mã ca ngắn: {"tc": mã đầy đủ, "name": tên, "note": ghi chú}} (để soạn câu hỏi)."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    out = {}
-    for r in (d.get("results") if isinstance(d, dict) else d) or []:
-        if isinstance(r, dict) and (r.get("tc") or r.get("id")):
-            tc = str(r.get("tc") or r.get("id"))
-            out[case_key(tc)] = {"tc": tc, "name": str(r.get("name") or ""), "note": str(r.get("note") or r.get("reason") or "")}
-    return out
 
 
 def case_detail(ticket: str, tc: str) -> dict:
@@ -151,17 +150,6 @@ def case_detail(ticket: str, tc: str) -> dict:
     except (OSError, ValueError, AttributeError):
         pass
     return {"name": "", "step": ""}
-
-
-def eff_account(cfg: dict, job: dict | None, row: dict | None = None) -> str:
-    """Tài khoản batch THỰC SỰ dùng cho màn này: `| acc=` trong file kế hoạch > `--account` trong args của job > account trong config.json."""
-    if row and row.get("account"):
-        return row["account"].upper()
-    args = (job or {}).get("args", [])
-    for i in range(len(args) - 1, -1, -1):
-        if args[i] == "--account" and i + 1 < len(args):
-            return str(args[i + 1]).upper()
-    return str(cfg.get("account", "HIEN")).upper()
 
 
 def raise_blocked_conflicts(nt, ticket: str, st: dict, res: dict, limit: int = 8, tab: str = "", account: str = ""):
@@ -231,26 +219,6 @@ def run_dir_of(res: dict) -> str:
     return os.path.join(HERE, run_dir_from_file(rf)) if rf else ""
 
 
-def read_ai_tokens(path: str) -> dict:
-    """Token AI mà script tự báo trong results.json (khoá "ai_tokens": {"in": N, "out": M}). Không có khoá = 0:
-    batch chạy Playwright, không gọi AI nên không tốn token. Con số này là số ĐO được, không phải ước lượng."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-        t = d.get("ai_tokens") if isinstance(d, dict) else None
-        if isinstance(t, dict):
-            return {"in": int(t.get("in") or 0), "out": int(t.get("out") or 0)}
-    except (OSError, ValueError, TypeError):
-        pass
-    return {"in": 0, "out": 0}
-
-
-def case_key(tc) -> str:
-    """'TC_FUP_001' -> '001'; '1120-01' -> '01' (để so sánh/ghép kết quả giữa các lượt)."""
-    m = re.search(r"([0-9A-Za-z]+)$", str(tc))
-    return m.group(1) if m else str(tc)
-
-
 def run_job(job: dict, cfg: dict, outdir: str, deadline: datetime | None, extra_args: list | None = None, tag: str = "") -> dict:
     name = job["name"]
     started = datetime.now()
@@ -317,19 +285,6 @@ def run_job(job: dict, cfg: dict, outdir: str, deadline: datetime | None, extra_
     return res
 
 
-def previous_cases(current_dir: str) -> dict:
-    """Trạng thái từng ca ở lượt batch trước (để so sánh)."""
-    dirs = sorted(d for d in glob.glob(os.path.join(OUT_ROOT, "*_*")) if os.path.isdir(d) and d != current_dir)
-    for d in reversed(dirs):
-        f = os.path.join(d, "summary.json")
-        if os.path.exists(f):
-            try:
-                return {j["name"]: {case_key(k): v for k, v in j.get("cases", {}).items()} for j in json.load(open(f, encoding="utf-8"))["jobs"]}
-            except (OSError, ValueError, KeyError):
-                continue
-    return {}
-
-
 def prune(cfg: dict, dry: bool = False) -> dict:
     """Xoá video/trace cũ hơn keep_days ngày. CHỈ động vào file nằm trong thư mục tên video / trace / _video
     dưới screens/*/evidence/. Lượt chạy có file .keep được giữ nguyên. Không bao giờ đụng ảnh, data, report, log."""
@@ -366,242 +321,6 @@ def prune(cfg: dict, dry: bool = False) -> dict:
                 continue
     res["mb"] = round(freed / 1048576, 1)
     return res
-
-
-def write_summary(outdir: str, slot: str, started: datetime, jobs: list, pr: dict | None = None, overview: list | None = None, cfg: dict | None = None,
-                  ledger: list | None = None):
-    prev = previous_cases(outdir)
-    lines = [f"# Batch TMS QA — {started:%Y-%m-%d %H:%M} ({slot})", "",
-             "Chỉ đọc, tài khoản test trong `.env`. Giờ theo giờ máy.", "",
-             "| Job | Kết quả | PASS | FAIL | BLOCKED | SKIP | Phút | Thư mục kết quả |", "|---|---|---|---|---|---|---|---|"]
-    for j in jobs:
-        c = j.get("counts", {})
-        lines.append(f"| {j['name']} | {j['status']} | {c.get('PASS', 0)} | {c.get('FAIL', 0)} | {c.get('BLOCKED', 0)} | {c.get('SKIP', 0)} | "
-                     f"{j.get('minutes', '')} | `{run_dir_from_file(j['results_file']) or '-'}` |")
-    lines.append("")
-    for j in jobs:
-        lines.append(f"## {j['name']}")
-        if j["note"]:
-            lines.append(f"- Ghi chú: {j['note']}")
-        if j["fails"]:
-            lines.append(f"- Ca FAIL: {', '.join(j['fails'])}")
-        if j["blocked"]:
-            lines.append(f"- Ca BLOCKED: {', '.join(j['blocked'])}")
-        before, now = prev.get(j["name"], {}), {case_key(k): v for k, v in j.get("cases", {}).items()}
-        if before and now:
-            worse = sorted(k for k, v in now.items() if v in ("FAIL", "BLOCKED") and before.get(k) == "PASS")
-            better = sorted(k for k, v in now.items() if v == "PASS" and before.get(k) in ("FAIL", "BLOCKED"))
-            lines.append(f"- So với lượt trước: xấu đi {worse or 'không có'}; tốt lên {better or 'không có'}")
-        elif not before:
-            lines.append("- So với lượt trước: chưa có lượt trước để so.")
-        lines.append(f"- Log chi tiết: `{j.get('log') or 'job_' + j['name'] + '.log'}`")
-        lines.append("")
-    if overview:
-        lines += ["## Kế hoạch chạy (file KE_HOACH_CHAY.xlsx)", "", "| Ticket | Bật | Trạng thái | Ca đã xong | Ghi chú |", "|---|---|---|---|---|"]
-        for o in overview:
-            lines.append(f"| {o['ticket']} | {'Có' if o['enabled'] else 'Không'} | {o['status']} | {o.get('done_text', '')} | {o.get('note', '')} |")
-        lines.append("")
-    if cfg is not None:
-        led = ledger if ledger is not None else []
-        ledger_fill(led, jobs)
-        lines += ["## Token theo từng bước (lượt này)", "",
-                  "Số đo thật từ `usage` của từng lần gọi `claude -p`. Bước không gọi AI (đọc Sheet, chạy Playwright, upload Drive/Sheet) luôn là 0.", ""]
-        for t in dict.fromkeys(e["ticket"] for e in led):
-            lines.append(f"### {t}")
-            lines += [x.strip() for x in ledger_screen_lines(led, t, md=True)]
-            lines.append("")
-        lines += ["### Cả lượt", ""] + ledger_run_lines(led, md=True) + [""]
-    if pr is not None:
-        lines.append("## Dọn dẹp video/trace cũ")
-        if not pr.get("enabled"):
-            lines.append("- Đang tắt (keep_days = 0).")
-        else:
-            verb = "sẽ xoá (chạy thử)" if pr.get("dry_run") else "đã xoá"
-            lines.append(f"- Quy tắc: video/trace cũ hơn {pr['keep_days']} ngày. Lượt này {verb} {pr['files']} file, {pr['mb']} MB.")
-            if pr.get("protected"):
-                lines.append(f"- Được giữ nguyên (có .keep): {', '.join(pr['protected'])}")
-        lines.append("")
-    md = "\n".join(lines)
-    with open(os.path.join(outdir, "summary.md"), "w", encoding="utf-8") as f:
-        f.write(md)
-    with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as f:
-        json.dump({"slot": slot, "started": started.isoformat(timespec="seconds"), "jobs": jobs}, f, ensure_ascii=False, indent=1)
-    with open(os.path.join(OUT_ROOT, "LATEST.md"), "w", encoding="utf-8") as f:
-        f.write(md)
-
-
-# Các bước của một màn, theo thứ tự hiển thị trong bảng token: (khoá, tên, có gọi Claude không).
-# Bước không gọi AI luôn hiện 0 để người đọc thấy rõ chỗ nào tốn, chỗ nào không.
-TOKEN_STEPS = [
-    ("sheet", "Đọc Google Sheet", False),
-    ("gen", "Sinh script (phân tích Jira/Figma + viết + chạy thử)", True),
-    ("run", "Chạy test (Playwright)", False),
-    ("repair", "Sửa ca BLOCKED", True),
-    ("report", "Viết báo cáo", True),
-    ("upload", "Upload Drive + ghi Sheet", False),
-]
-STEP_NAME = {k: n for k, n, _ in TOKEN_STEPS}
-
-
-def _blank_tok() -> dict:
-    return {"in": 0, "out": 0, "cache_read": 0, "cost": 0.0, "turns": 0, "calls": 0, "sec": 0.0, "note": ""}
-
-
-def fmt_dur(sec: float) -> str:
-    sec = int(round(sec or 0))
-    h, rem = divmod(sec, 3600)
-    m, s_ = divmod(rem, 60)
-    return (f"{h} giờ {m} phút" if h else f"{m} phút {s_} giây" if m else f"{s_} giây")
-
-
-def ledger_add(ledger: list, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "", sec: float = 0.0) -> dict:
-    """Ghi token của MỘT lần gọi Claude vào sổ của lượt (cùng ticket + bước thì cộng dồn). usage = {in, out, cache_read, cost}."""
-    e = next((x for x in ledger if x["ticket"] == ticket and x["step"] == step), None)
-    if e is None:
-        e = {"ticket": ticket, "step": step, **_blank_tok()}
-        ledger.append(e)
-    u = usage or {}
-    e["in"] += int(u.get("in", 0) or 0)
-    e["out"] += int(u.get("out", 0) or 0)
-    e["cache_read"] += int(u.get("cache_read", 0) or 0)
-    e["cost"] = round(e["cost"] + float(u.get("cost", 0.0) or 0.0), 4)
-    e["turns"] += int(turns or 0)
-    e["sec"] = round(e.get("sec", 0.0) + float(sec or 0.0), 1)
-    e["calls"] += 1 if usage else 0
-    if note:
-        e["note"] = note
-    return e
-
-
-def ledger_sum(entries: list) -> dict:
-    s = _blank_tok()
-    for e in entries:
-        for k in ("in", "out", "cache_read", "turns", "calls"):
-            s[k] += e.get(k, 0)
-        s["sec"] = round(s["sec"] + e.get("sec", 0.0), 1)
-        s["cost"] = round(s["cost"] + e.get("cost", 0.0), 4)
-    return s
-
-
-def _tok_text(s: dict, md: bool = False) -> str:
-    b = "**" if md else "*"
-    t = f"{b}{tokmod.fmt(s['in'] + s['out'])}{b} (vào {tokmod.fmt(s['in'])} · ra {tokmod.fmt(s['out'])})"
-    if s.get("cost"):
-        t += f" · ≈ ${s['cost']:.2f}"
-    if s.get("turns"):
-        t += f" · {s['turns']} lượt xử lý"
-    t += f" · ⏱ {fmt_dur(s.get('sec', 0))}"
-    return t
-
-
-def ledger_screen_lines(ledger: list, ticket: str, md: bool = False) -> list:
-    """Bảng token MỘT màn trong lượt này: đủ mọi bước (bước không dùng AI ghi 0) + dòng tổng màn."""
-    mine = [e for e in ledger if e["ticket"] == ticket]
-    out = []
-    for key, name, ai in TOKEN_STEPS:
-        e = next((x for x in mine if x["step"] == key), None)
-        used = (e["in"] + e["out"]) if e else 0
-        dur = f" · ⏱ {fmt_dur(e.get('sec', 0))}" if e else " · ⏱ 0 giây"
-        if used:
-            out.append(f"   • {name}: {_tok_text(e, md)}" + (f" — {e['note']}" if e.get("note") else ""))
-        elif e and e.get("note"):
-            out.append(f"   • {name}: 0 ({e['note']}){dur}")
-        else:
-            out.append(f"   • {name}: 0 ({'lượt này không cần' if ai else 'không dùng AI'}){dur}")
-    out.append(f"   = Tổng màn này: {_tok_text(ledger_sum(mine), md)}")
-    return out
-
-
-def ledger_run_lines(ledger: list, md: bool = False) -> list:
-    """Bảng token CẢ LƯỢT: từng màn (chỉ bước tốn token), cộng theo bước, rồi dòng tổng."""
-    out = []
-    tickets = list(dict.fromkeys(e["ticket"] for e in ledger))
-    for t in tickets:
-        mine = [e for e in ledger if e["ticket"] == t and e["in"] + e["out"]]
-        if not mine:
-            out.append(f"• {t}: 0 (không gọi AI)")
-            continue
-        parts = [f"{STEP_NAME.get(e['step'], e['step'])} {tokmod.fmt(e['in'] + e['out'])}" for e in
-                 sorted(mine, key=lambda x: [k for k, _, _ in TOKEN_STEPS].index(x["step"]) if x["step"] in STEP_NAME else 99)]
-        out.append(f"• {t}: " + " · ".join(parts) + f" → {tokmod.fmt(ledger_sum(mine)['in'] + ledger_sum(mine)['out'])}")
-    by_step = []
-    for key, name, _ in TOKEN_STEPS:
-        s = ledger_sum([e for e in ledger if e["step"] == key])
-        by_step.append(f"{name}: {tokmod.fmt(s['in'] + s['out'])}")
-    out.append("Theo bước: " + " · ".join(by_step))
-    b = "**" if md else "*"
-    tot = ledger_sum(ledger)
-    out.append(f"🔢 {b}Tổng token cả lượt: {tokmod.fmt(tot['in'] + tot['out'])}{b} (vào {tokmod.fmt(tot['in'])} · ra {tokmod.fmt(tot['out'])})"
-               + (f" · ≈ ${tot['cost']:.2f} (quy đổi theo giá API)" if tot["cost"] else "")
-               + (f" · đọc lại cache {tokmod.fmt(tot['cache_read'])} (không tính)" if tot["cache_read"] else ""))
-    return out
-
-
-def ledger_fill(ledger: list, jobs: list):
-    """Màn không qua sổ (chế độ không kế hoạch / job cũ): ghi số token script tự báo vào bước chạy test để màn vẫn có dòng trong bảng."""
-    for j in jobs:
-        if not any(e["ticket"] == j["name"] for e in ledger):
-            t = j.get("ai_tokens") or {}
-            ledger_add(ledger, j["name"], "run", t if sum(t.values()) else None)
-
-
-def machine_today_line(cfg: dict, batch_total: int) -> str:
-    """Dòng riêng: token Claude Code trên máy hôm nay (đọc nhật ký phiên, ước tính, đã gồm cả batch). KHÔNG cộng vào tổng batch."""
-    try:
-        day = tokmod.used(tokmod.collect("project")["day"])
-    except Exception:  # noqa: BLE001
-        return ""
-    if not day:
-        return ""
-    return (f"🖥️ Claude Code dự án này trên máy hôm nay (ước tính từ nhật ký, gồm cả batch): {tokmod.fmt(day)}"
-            f" → chạy tay ≈ {tokmod.fmt(max(day - batch_total, 0))}. Không cộng vào tổng batch.")
-
-
-def _ledger(nt, ticket: str, step: str, usage: dict | None, turns: int = 0, note: str = "", sec: float = 0.0):
-    led = getattr(nt, "tok_steps", None)
-    if led is not None:
-        ledger_add(led, ticket, step, usage, turns, note, sec)
-
-
-LABEL = {"continue": "tiếp", "skip": "bỏ qua", "stop": "dừng", "retry": "thử lại"}
-EMOJI = {"continue": "✅", "skip": "⏭️", "stop": "🛑", "retry": "🔁"}
-TERMINAL = ("PASS", "FAIL", "BLOCKED", "SKIP", "SKIPPED", "NOT_RUN")
-
-
-class FileLock:
-    """Khoá file đơn giản (O_EXCL). Khoá cũ hơn stale_s coi như treo và bị chiếm. wait_s=0: không đợi, got=False nếu đang bị giữ."""
-
-    def __init__(self, path: str, wait_s: float = 0, stale_s: float = 1800):
-        self.path, self.wait_s, self.stale_s, self.got = path, wait_s, stale_s, False
-
-    def __enter__(self):
-        end = time.time() + self.wait_s
-        while True:
-            try:
-                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, str(os.getpid()).encode())
-                os.close(fd)
-                self.got = True
-                return True
-            except FileExistsError:
-                try:
-                    if time.time() - os.path.getmtime(self.path) > self.stale_s:
-                        os.remove(self.path)
-                        continue
-                except OSError:
-                    pass
-                if time.time() >= end:
-                    return False
-                time.sleep(1)
-            except OSError:
-                return False
-
-    def __exit__(self, *a):
-        if self.got:
-            try:
-                os.remove(self.path)
-            except OSError:
-                pass
 
 
 def spawn_publish_watcher():
@@ -1096,19 +815,6 @@ class Notifier:
         self._stop.set()
 
 
-def _stub(job: dict, status: str, note: str) -> dict:
-    return {"name": job["name"], "script": job["script"], "started": datetime.now().isoformat(timespec="seconds"), "status": status,
-            "counts": {}, "fails": [], "blocked": [], "results_file": "", "note": note, "log": ""}
-
-
-def log_tail(path: str, n: int = 3, width: int = 220) -> str:
-    try:
-        lines = [x.strip() for x in open(path, encoding="utf-8", errors="replace") if x.strip()]
-    except OSError:
-        return ""
-    return " ⏎ ".join(x[:width] for x in lines[-n:])
-
-
 def run_with_asking(job: dict, cfg: dict, outdir: str, dl: datetime | None, nt: Notifier, extra_args: list | None = None,
                     context=None) -> tuple:
     """Chạy 1 job; nếu lỗi (không đăng nhập được / timeout / không có kết quả) thì hỏi qua Slack.
@@ -1203,19 +909,6 @@ def script_cases(job: dict):
     return info
 
 
-def merge_cases(st: dict, cases: dict):
-    for k, v in cases.items():
-        if v in TERMINAL:
-            st["cases"][case_key(k)] = v
-
-
-def counts_of(cases: dict) -> dict:
-    c: dict = {}
-    for v in cases.values():
-        c[v] = c.get(v, 0) + 1
-    return c
-
-
 def recover_interrupted(st: dict, job: dict) -> bool:
     """Lượt trước bị ngắt giữa chừng (máy tắt / bị tắt tiến trình): lấy các ca đã xong từ progress.json (hoặc results.json nếu kịp ghi)."""
     since = st.get("run_started") or 0
@@ -1225,26 +918,6 @@ def recover_interrupted(st: dict, job: dict) -> bool:
     if best:
         merge_cases(st, read_cases(max(best, key=os.path.getmtime)))
     return bool(best)
-
-
-def done_text(st: dict, target) -> str:
-    done = {c for c, s in st["cases"].items() if s in TERMINAL}
-    if target:
-        return f"{len([c for c in target if c in done])}/{len(target)}"
-    return f"{len(done)}/?" if done else ""
-
-
-def row_updates(st: dict, target) -> str:
-    """Chuỗi trạng thái ghi cuối dòng trong file kế hoạch: 'XONG 25/25 · 2026-11-29 18:20 · PASS 15 FAIL 2 BLOCKED 1'."""
-    c = counts_of(st["cases"])
-    parts = [f"{st['status']} {done_text(st, target)}".strip()]
-    if st.get("last_run"):
-        parts.append(st["last_run"])
-    if c:
-        parts.append(f"PASS {c.get('PASS', 0)} FAIL {c.get('FAIL', 0)} BLOCKED {c.get('BLOCKED', 0)}")
-    if st["status"] in ("THIẾU SCRIPT", "LỖI", "LỖI SINH SCRIPT", "CHỜ DUYỆT SCRIPT", "ĐANG SINH SCRIPT", "CHỜ SINH SCRIPT", "SCRIPT BỊ TỪ CHỐI") and st.get("note"):
-        parts.append(st["note"][:80])
-    return " · ".join(parts)
 
 
 def find_job(cfg: dict, ticket: str):
@@ -1292,13 +965,14 @@ def note_skips(st: dict, res: dict, ticket: str):
     info = read_case_info(os.path.join(HERE, res["results_file"])) if res.get("results_file") else {}
     gen = script_gen.skipped_reasons(ticket)
     sk = st.setdefault("skipped", {})
+    for tc, why in gen.items():  # ca chưa sinh kịp: hiện ra thành SKIP có mã NOT_GENERATED, không im lặng biến mất
+        if str(why).startswith("NOT_GENERATED") and case_key(tc) not in st["cases"]:
+            st["cases"][case_key(tc)] = "SKIPPED"
+            sk[case_key(tc)] = " ".join(str(why).split())[:160]
     for k, v in st["cases"].items():
         if v in ("SKIP", "SKIPPED") and k not in sk:
             i = info.get(k) or {}
             sk[k] = " ".join((i.get("note") or gen.get(i.get("tc", ""), "") or gen.get(k, "") or "không tự động hoá được").split())[:160]
-
-
-UNREPAIRABLE = ("Thiếu dữ liệu test", "Chưa rõ tiêu chí", "Không vào được màn")  # nhãn của conflicts.diagnose: Claude sửa script cũng không giải quyết được
 
 
 def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, job: dict, outdir: str, dl):
@@ -1310,6 +984,9 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
         return
     g = st.setdefault("gen", {})
     repaired = g.setdefault("repaired", [])
+    tries = g.setdefault("repair_n", {})     # số lần Claude đã sửa từng ca (tối đa rc.max_per_case, mặc định = max_passes)
+    last_why = g.setdefault("repair_last", {})  # lý do BLOCKED sau lần sửa trước (đưa vào lời nhắc; trùng hệt = không tiến triển -> dừng)
+    per_case = int(rc.get("max_per_case", passes))
     info = read_case_info(os.path.join(HERE, res["results_file"])) if res.get("results_file") else {}
     gen = script_gen.skipped_reasons(ticket)
     sk = st.setdefault("skipped", {})
@@ -1325,22 +1002,27 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
             i = info.get(k) or {}
             note = i.get("note") or ""
             label = conflicts.diagnose(note)[0]
-            if label in UNREPAIRABLE:
+            if label in unrepairable(cfg):
                 skip(k, f"{label}: {note}" if note else label)
-            elif k in repaired:
-                skip(k, gen.get(i.get("tc", ""), "") or note or "BLOCKED dù Claude đã sửa ở lượt trước")
+            elif tries.get(k, 0) >= per_case or (tries.get(k, 0) >= 1 and note and note == last_why.get(k)):
+                skip(k, gen.get(i.get("tc", ""), "") or note or f"BLOCKED dù Claude đã sửa {tries.get(k, 0)} lần")
             else:
                 fixable.append(k)
         if not fixable or (dl and datetime.now() >= dl):
             break
-        why = {info.get(k, {}).get("tc", k): (info.get(k, {}).get("note") or "BLOCKED, script không ghi rõ lý do") for k in fixable}
+        why = {info.get(k, {}).get("tc", k): (info.get(k, {}).get("note") or "BLOCKED, script không ghi rõ lý do")
+               + (f" [đã sửa {tries[k]} lần, vẫn lỗi; lần trước lỗi: {last_why.get(k, '?')[:160]} — thử CÁCH KHÁC, đừng lặp lại cách cũ]" if tries.get(k) else "")
+               for k in fixable}
         nt.stage(f"Claude sửa {len(fixable)} ca BLOCKED (lượt {attempt}/{passes})")
-        gcfg = {**cfg.get("gen", {}), "max_turns": rc.get("max_turns", 30), "timeout_min": rc.get("timeout_min", 20)}  # sửa ít ca: giới hạn lượt/thời gian nhỏ hơn sinh script
+        gcfg = {**cfg.get("gen", {}), "max_turns": rc.get("max_turns", 30), "timeout_min": rc.get("timeout_min", 20), "turns_per_case": 0}  # sửa ít ca: giới hạn lượt/thời gian nhỏ hơn sinh script
         t_rep = time.time()
         out = script_gen.repair(ticket, tab, gcfg, g.get("session", ""), why, dl.timestamp() if dl else None)
         g["session"] = out.get("session") or g.get("session", "")
         _gen_tokens(st, g, out, nt, ticket, "repair", time.time() - t_rep)
         repaired.extend(k for k in fixable if k not in repaired)
+        for k in fixable:
+            tries[k] = tries.get(k, 0) + 1
+            last_why[k] = (info.get(k, {}).get("note") or "")[:200]
         _cases_cache.pop(job["script"], None)
         nt.stage(f"chạy lại {len(fixable)} ca đã sửa")
         res2 = run_job(job, cfg, outdir, dl, ["--cases", ",".join(fixable)], tag=f"_sua{attempt}")
@@ -1356,9 +1038,6 @@ def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, jo
     left = [k for k, v in sk.items() if st["cases"].get(k) == "SKIPPED" and k in repaired]
     if left:
         nt.issue(f"{ticket}: {len(left)} ca BLOCKED không sửa được -> SKIP")
-
-
-GEN_HOLD = ("ĐANG SINH", "CHỜ DUYỆT", "TỪ CHỐI", "LỖI")  # trạng thái sinh script khiến màn CHƯA được chạy chính thức
 
 
 def _gen_tokens(st: dict, g: dict, res: dict, nt=None, ticket: str = "", step: str = "gen", sec: float = 0.0) -> str:
@@ -1447,6 +1126,11 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
             res = script_gen.resume(t, gc, g["session"], {}, (on_question if gc.get("ask_questions") else None), known, deadline)  # lượt trước bị ngắt: làm tiếp
         else:
             res = script_gen.start(t, tab, gc, (on_question if gc.get("ask_questions") else None), known, deadline)
+    elif status == "ĐÃ DUYỆT" and g.get("incomplete") and g.get("session") and os.path.isfile(p["script"]) and gctx["left"] > 0:
+        # lượt trước sinh chưa kịp hết ca (đã ghi NOT_GENERATED): làm tiếp phần còn thiếu, KHÔNG tốn "suất" màn mới nếu hết
+        gctx["left"] -= 1
+        log(f"{t}: sinh tiếp {len(g['incomplete'])} ca còn thiếu từ lượt trước")
+        res = {"ok": True, "session": g["session"], "usage": None, "turns": 0, "note": ""}
     else:
         # CHỜ DUYỆT / ĐÃ DUYỆT mà không có câu trả lời mới: không gọi Claude
         if status == "CHỜ DUYỆT":
@@ -1456,6 +1140,28 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
     g["session"] = res.get("session") or g.get("session", "")
     tok = _gen_tokens(st, g, res, nt, t, "gen", time.time() - t_gen)
     _cases_cache.pop(p["script_rel"], None)  # script vừa đổi: hỏi lại danh sách ca
+    # ---- chống "script dở dang": ca có trong Sheet mà chưa xử lý -> gọi tiếp theo lô cho tới khi đủ (hoặc hết số vòng/khung giờ)
+    rounds, max_rounds = 1, int(gc.get("max_rounds", 6))
+    miss = script_gen.missing(t) if os.path.isfile(p["script"]) else []
+    while miss and rounds < max_rounds and not (dl and datetime.now() >= dl) and (g.get("session") or res.get("session")):
+        rounds += 1
+        nt.stage(f"Claude sinh tiếp (vòng {rounds}/{max_rounds}): còn {len(miss)} ca")
+        t_c = time.time()
+        r2 = script_gen.cont(t, gc, g.get("session") or res.get("session", ""), miss, deadline)
+        g["session"] = r2.get("session") or g.get("session", "")
+        tok = _gen_tokens(st, g, r2, nt, t, "gen", time.time() - t_c)
+        _cases_cache.pop(p["script_rel"], None)
+        left_now = script_gen.missing(t)
+        if len(left_now) >= len(miss):  # vòng này không thêm được ca nào: dừng, tránh đốt token
+            miss = left_now
+            break
+        miss = left_now
+    if miss:
+        script_gen.mark_not_generated(t, miss, f"hết ngân sách sinh script sau {rounds} vòng (còn {len(miss)} ca); lượt sau làm tiếp")
+        g["incomplete"] = list(miss)
+        nt.issue(f"{t}: {len(miss)} ca chưa sinh kịp script")
+    else:
+        g.pop("incomplete", None)
     k = script_gen.counts(t)
     waiting = [tc for tc, v in script_gen.read_cases(t).items() if (v or {}).get("status") == "waiting"]
     line = (f"{k['auto']} ca tự động (chạy thử PASS {k['trial']['PASS']} · FAIL {k['trial']['FAIL']} · BLOCKED {k['trial']['BLOCKED']}), "
@@ -1476,6 +1182,15 @@ def handle_gen(cfg: dict, r: dict, st: dict, nt, dl, gctx: dict, state: dict) ->
             sk = script_gen.skipped_reasons(t)
             nt.say(f"🛠️ {t}: Claude sinh script xong — {line}. Tự dùng script (chạy thử đạt), chạy chính thức ngay.\n{tok}"
                    + (f"\n⏭️ SKIP/làm tay: {', '.join(list(sk)[:8])}" if sk else "") + (f"\n⚠️ {res['note']}" if res.get("note") else ""))
+            return False
+        bak = p["script"] + ".bak_regen"
+        if g.get("regen_backup") and os.path.isfile(bak):  # sinh lại hỏng: trả về script cũ đang chạy được
+            shutil.copy2(bak, p["script"])
+            g["regen_backup"] = False
+            g["status"] = "ĐÃ DUYỆT"
+            _cases_cache.pop(p["script_rel"], None)
+            nt.issue(f"{t}: sinh lại script không đạt, đã khôi phục script cũ")
+            nt.say(f"⚠️ {t}: sinh lại script không có ca nào chạy thử đạt — đã KHÔI PHỤC script cũ, màn vẫn chạy như trước.\n{tok}")
             return False
         g["status"] = "LỖI"
         st.update(status="LỖI SINH SCRIPT", note="không có ca nào chạy thử ra kết quả thật nên không dùng script")
@@ -1531,17 +1246,6 @@ def scan_sheet(cfg: dict, nt, plan_path: str, rows: list, gctx: dict) -> int:
     return len(new)
 
 
-def should_rerun(cfg: dict, r: dict, st: dict, window_id: str) -> bool:
-    """Màn đã XONG ở lượt trước có phải chạy lại từ đầu không.
-    - `plan.rerun_each_run=true` (mặc định): MỖI lượt batch chạy lại mọi màn đã XONG (màn CHẠY DỞ vì bị ngắt vẫn chạy tiếp, không làm lại).
-    - Dòng có `| lặp`: chạy lại mỗi khung giờ (window_id đổi)."""
-    if st.get("status") != "XONG":
-        return False
-    if cfg.get("plan", {}).get("rerun_each_run", False):
-        return True
-    return r.get("repeat") == "window" and st.get("window") != window_id
-
-
 def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt: Notifier, window_id: str, plan_path: str):
     """Đọc file kế hoạch (TXT); mỗi dòng: CHƯA CHẠY -> chạy hết; CHẠY DỞ -> chạy tiếp các ca còn thiếu; XONG -> bỏ qua; `!` đầu dòng -> chạy lại một lần.
     Trả về (kết quả các job đã chạy, tổng quan toàn bộ dòng kế hoạch)."""
@@ -1575,7 +1279,19 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
             ov["done_text"] = done_text(st, r["cases"])
             continue
         g_ = st.get("gen") or {}
-        if cfg.get("gen", {}).get("enabled") and (job is None or g_.get("status") in GEN_HOLD or g_.get("answers")):
+        if r.get("regen") and job is not None and not g_.get("regen_applied") and cfg.get("gen", {}).get("enabled"):
+            # `| sinh lại`: một lần, cho Claude sinh lại/sửa script đã có theo quy tắc mới (không xoá script; nhớ đã làm để không lặp)
+            g_ = st.setdefault("gen", {})
+            try:  # sao lưu script đang chạy được: nếu sinh lại hỏng (không ca nào chạy thử đạt) thì khôi phục, không để màn đang chạy tốt bị chặn
+                shutil.copy2(os.path.join(HERE, job["script"]), os.path.join(HERE, job["script"]) + ".bak_regen")
+                g_["regen_backup"] = True
+            except OSError:
+                g_["regen_backup"] = False
+            g_.update(status="", session="", regen_applied=True, answers={})
+            log(f"{t}: dòng có `| sinh lại` -> sinh lại script một lần")
+        elif not r.get("regen") and g_.get("regen_applied"):
+            g_["regen_applied"] = False
+        if cfg.get("gen", {}).get("enabled") and (job is None or g_.get("status") in GEN_HOLD or g_.get("answers") or g_.get("incomplete") or (r.get("regen") and g_.get("status") == "")):
             skip_row = handle_gen(cfg, r, st, nt, dl, gctx, state)
             job = job_for_row(cfg, r)
             if skip_row or job is None:

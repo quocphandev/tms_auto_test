@@ -2,8 +2,10 @@
 # Dòng bắt đầu bằng # là chú thích. Muốn tắt một màn: thêm # vào đầu dòng.
 # Batch tự làm: màn XONG -> bỏ qua · chưa chạy -> chạy · chạy dở -> chạy tiếp các ca còn thiếu.
 # Muốn chạy lại một màn đã xong: gõ ! đầu dòng, vd  ! HSERP- 1128 (011)  (chạy lại một lần).
+# `| sinh lại` = cho Claude sinh lại/sửa script đã có MỘT lần theo quy tắc mới (giảm SKIP), vd  HSERP- 1132 (015) | sinh lại
 # Tùy chọn sau dấu |:   HSERP- 1137 (020) | ca=001,006 | lặp      (ca=chỉ vài ca; lặp=chạy lại mỗi khung giờ)
 #   acc=TÊN = chạy màn này bằng tài khoản khác trong .env (vd  HSERP- 1140 (023) | acc=HOANGNHAT ; 시스템관리자 cho màn cài đặt). Mặc định: account trong config.json
+#   sinh lại = cho Claude sinh lại/sửa script ĐÃ CÓ một lần theo quy tắc mới để giảm SKIP (vd  HSERP- 1132 (015) | sinh lại ); chỉ làm một lần, sau đó có thể xoá chữ này.
 # Cuối mỗi dòng batch tự ghi trạng thái dạng  # [batch] XONG 25/25 · ...  (đừng sửa phần này).
 # Cần có script screens/HSERP-NNNN/test_hserpNNNN.py cho màn đó, nếu chưa có batch tự nhờ Claude sinh.
 # TỰ QUÉT SHEET: tab HSERP-<số> mới trong Google Sheet sẽ được batch TỰ THÊM vào cuối file này. Muốn một màn không chạy: thêm # đầu dòng (đừng xoá dòng, nếu xoá batch sẽ thêm lại).

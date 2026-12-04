@@ -333,6 +333,11 @@ def _account(opts: str) -> str:
     return ""
 
 
+def _regen(opts: str) -> bool:
+    """Tùy chọn `| sinh lại`: cho Claude sinh lại/sửa script của màn này MỘT lần (áp quy tắc mới) dù đã có script."""
+    return any(t.strip().lower() in ("sinh lại", "sinh lai", "regen") for t in re.split(r"\|", opts))
+
+
 def _opts(opts: str) -> tuple:
     cases, repeat = None, "none"
     for tok in [t.strip() for t in re.split(r"\|", opts) if t.strip()]:
@@ -366,7 +371,7 @@ def read_plan_txt(path: str):
             k = len(rows) + 1
             rows.append({"row": k, "line": n, "enabled": True, "ticket": ticket_of(tab), "tab": tab, "iws": iws_of(tab),
                          "cases": cases, "priority": k, "repeat": repeat, "status_cell": "", "rerun": sp["rerun"],
-                         "account": _account(sp["opts"])})
+                         "account": _account(sp["opts"]), "regen": _regen(sp["opts"])})
     return rows, None
 
 

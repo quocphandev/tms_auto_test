@@ -67,7 +67,7 @@ def test_link_tung_file_va_actual_result_chi_cho_fail():
     links = {"video/TC_1.webm": "https://drive/v", "screenshots/TC_1/TC_1_01_a.png": "https://drive/i"}
     p = ps.plan_case_writes(rows_with(r), [item(status="FAIL", result="[QA-AI] FAIL — x")], "T", links=links)
     ev = next(w for w in p["writes"] if w["range"].endswith("H3"))["values"][0][0]
-    assert "TC_1.webm: https://drive/v" in ev and "TC_1_01_a.png: https://drive/i" in ev
+    assert ev == "https://drive/v\nhttps://drive/i"  # chỉ link, không ghi tên file
     assert any(w["range"].endswith("G3") for w in p["writes"])
     p2 = ps.plan_case_writes(rows_with(r), [item(status="PASS")], "T", links=links)
     assert not any(w["range"].endswith("G3") for w in p2["writes"])  # PASS không có Actual Result

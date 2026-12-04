@@ -299,6 +299,18 @@ def wait_for_login(page, timeout_s: int, creds) -> tuple[dict | None, str]:
 
 # ================================================================ Runner
 
+# Mã lý do chuẩn cho SKIP/BLOCKED (đặt đầu `note`/`reason`: "MÃ: giải thích") để batch/skip_audit.py thống kê được mọi màn.
+#   SPEC_PENDING     spec/Figma/PM chưa chốt (chỉ nhóm này là SKIP chính đáng)
+#   NEED_WRITE_FLAG  ca ghi dữ liệu nhưng chạy không có --allow-create
+#   NEED_DATA_FAILED đã thử dựng dữ liệu tiền điều kiện (fixture) nhưng hỏng
+#   NEED_ACCOUNT     cần tài khoản/vai trò mà không đăng nhập được
+#   SELECTOR_UNKNOWN chưa dò được selector/DOM
+REASON_CODES = ("SPEC_PENDING", "NEED_WRITE_FLAG", "NEED_DATA_FAILED", "NEED_ACCOUNT", "SELECTOR_UNKNOWN")
+
+
+class FixtureError(Exception):
+    """Dựng dữ liệu tiền điều kiện (fixture) thất bại -> ca phụ thuộc ghi BLOCKED NEED_DATA_FAILED, không SKIP."""
+
 class Runner:
     def __init__(self, ticket: str, prefix: str, file: str, title: str = "", manual: dict | None = None,
                  code_width: int = 3):
@@ -313,8 +325,61 @@ class Runner:
         self.args = None
         self.creds = None
         self.pc = None
+        self.browser = None
+        self._fixtures: dict = {}
         self._t0 = 0.0
         self._cur_start = 0.0
+
+    # ---------------------------------------------------------------- dữ liệu tiền điều kiện + đổi tài khoản
+    def fixture(self, name: str, builder, page):
+        """Dựng dữ liệu tiền điều kiện MỘT lần mỗi lượt chạy rồi dùng lại cho mọi ca cần nó.
+        builder(page, ctx) -> giá trị (id/tên mục [QA-AI]…). Chỉ chạy khi có --allow-create; hỏng thì nhớ lỗi (không dựng lại
+        nhiều lần) và ném FixtureError -> ca gọi ghi BLOCKED NEED_DATA_FAILED. Mục tạo ra nhớ trong results.json -> created_fixtures
+        (để /tms-cleanup dọn). Chỉ tạo mục có tiền tố QA_PREFIX, không gán người khác."""
+        if name in self._fixtures:
+            ok, val = self._fixtures[name]
+            if ok:
+                return val
+            raise FixtureError(f"dựng '{name}' đã thất bại trước đó: {val}")
+        if not (self.args and self.args.allow_create):
+            raise FixtureError(f"dựng '{name}' cần --allow-create")
+        try:
+            val = builder(page, self.ctx)
+        except Exception as e:  # noqa: BLE001
+            self._fixtures[name] = (False, f"{type(e).__name__}: {str(e)[:200]}")
+            raise FixtureError(f"dựng '{name}' lỗi: {self._fixtures[name][1]}") from e
+        if val is None:
+            self._fixtures[name] = (False, "builder trả None (không tạo được)")
+            raise FixtureError(f"dựng '{name}': builder trả None")
+        self._fixtures[name] = (True, val)
+        self.meta.setdefault("created_fixtures", {})[name] = val if isinstance(val, (str, int, float, bool)) else str(val)[:200]
+        return val
+
+    def as_account(self, account: str):
+        """Context manager: mở một trang MỚI (context riêng) đăng nhập bằng tài khoản `account` trong .env (hien/trang/hoangnhat/…),
+        dùng cho ca cần vai trò/người dùng khác. Không đổi phiên chính. Dùng: `with R.as_account("TRANG") as p2: ...`.
+        Không đăng nhập được -> ném FixtureError("NEED_ACCOUNT …") để ca ghi BLOCKED."""
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _cm():
+            if self.browser is None:
+                raise FixtureError("NEED_ACCOUNT: chưa có trình duyệt")
+            creds = resolve_creds(False, account)
+            if not creds:
+                raise FixtureError(f"NEED_ACCOUNT: không có tài khoản '{account}' trong .env")
+            ctx2 = self.browser.new_context(viewport={"width": 1280, "height": 800}, locale="ko-KR", timezone_id="Asia/Seoul")
+            try:
+                pg = ctx2.new_page()
+                pg.set_default_timeout(8000)
+                track_api(pg)
+                me, why = wait_for_login(pg, 60, creds)
+                if not me:
+                    raise FixtureError(f"NEED_ACCOUNT: đăng nhập '{account}' không được ({why})")
+                yield pg
+            finally:
+                ctx2.close()
+        return _cm()
 
     # ---------------------------------------------------------------- ghi kết quả
     def key(self, code: str) -> str:
@@ -406,7 +471,7 @@ class Runner:
 
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=args.headless)
+            browser = self.browser = pw.chromium.launch(headless=args.headless)
             context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="ko-KR",
                                           timezone_id="Asia/Seoul", **self.pc.video_kwargs(self.run_dir))
             page = context.new_page()
@@ -415,7 +480,10 @@ class Runner:
             self._t0 = time.time()
             tracing = False
             try:
-                me, why = wait_for_login(page, args.login_timeout, self.creds)
+                if not self.creds and args.headless:  # headless không có ai đăng nhập tay: báo ngay, đừng chờ hết --login-timeout
+                    me, why = None, "không có tài khoản trong .env cho --account này (chạy --headless không đăng nhập tay được)"
+                else:
+                    me, why = wait_for_login(page, args.login_timeout, self.creds)
                 if not me:
                     self.record("LOGIN", "đăng nhập", "BLOCKED", reason=why)
                 else:
@@ -461,7 +529,7 @@ class Runner:
                 continue
             if opt.get("write") and not self.args.allow_create:
                 self.record(code, fn.__doc__.strip().splitlines()[0] if fn.__doc__ else "ca ghi dữ liệu", "SKIP",
-                            note="ca ghi dữ liệu — chạy lại với --allow-create")
+                            note="NEED_WRITE_FLAG: ca ghi dữ liệu — chạy lại với --allow-create")
                 continue
             self._cur_start = round(time.time() - self._t0, 1)
             tc = self.key(code)
@@ -478,6 +546,10 @@ class Runner:
                         fn(pg, self.ctx)
                 if not any(r["tc"] == tc for r in self.results):
                     self.record(code, "ca không ghi kết quả", "BLOCKED", reason="hàm ca kết thúc mà không gọi record() — lỗi script")
+            except FixtureError as e:
+                why = str(e)
+                self.record(code, "dữ liệu/tài khoản tiền điều kiện", "BLOCKED",
+                            reason=why if why.startswith("NEED_") else f"NEED_DATA_FAILED: {why}")
             except Exception as e:  # noqa: BLE001
                 self.record(code, "lỗi script", "BLOCKED", err=f"{type(e).__name__}: {str(e)[:280]}")
             self.pc.attach(tc, opt.get("evidence") or ("video" if opt.get("write") else "auto"))

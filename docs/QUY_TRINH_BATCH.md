@@ -5,6 +5,13 @@ Tài liệu này ghi lại **toàn bộ quy trình**: từ file testcase trên G
 
 Tài liệu liên quan: `docs/CAU_TRUC_THU_MUC.md` (sơ đồ thư mục), `batch/README.md` (chi tiết batch và Slack), `CLAUDE.md` (quy tắc bắt buộc).
 
+## ⭐ Cập nhật 04/12/2026 — giảm SKIP/BLOCKED về 0 (ghi đè các mục cũ nếu mâu thuẫn)
+
+- **Thang ưu tiên khi sinh script** (`tms-new-ticket.md` mục Chế độ batch): chỉ đọc → ghi `[QA-AI]` → dựng dữ liệu tiền điều kiện (`Runner.fixture`) → đổi tài khoản (`Runner.as_account`) → dò selector → mới `manual/skip`. Lý do skip mang mã chuẩn `SPEC_PENDING | NEED_DATA_FAILED | NEED_ACCOUNT | SELECTOR_UNKNOWN | NOT_GENERATED | NEED_WRITE_FLAG`. Kiểm kê: `python -X utf8 batch/skip_audit.py`.
+- **Sinh script theo lô, không bỏ ca**: `gen.batch_cases` (20 ca/lô), `gen.max_rounds` (6 vòng/lượt), `gen.max_turns` + `gen.turns_per_case` (×4, trần `max_turns_cap`), `gen.timeout_min`=120. Sau mỗi vòng batch so `testcases.json` với `gen/cases.json` + `--list-cases`; ca chưa xử lý được gọi tiếp (cùng phiên Claude). Hết ngân sách mà còn thiếu → ca ghi `skip` mã `NOT_GENERATED` (hiện trong báo cáo/Slack, KHÔNG im lặng biến mất) và lượt sau sinh tiếp.
+- **Sửa BLOCKED nhiều lần**: `repair.max_passes`=3, `repair.max_per_case`=3; đếm theo từng ca, lời nhắc kèm lý do lần trước ("thử cách khác"); lỗi y hệt sau khi sửa = không tiến triển → SKIP. Khi `create_data.enabled`, ca "Thiếu dữ liệu test" được sửa (dựng dữ liệu) thay vì SKIP thẳng.
+- **`| sinh lại`** ở dòng kế hoạch: sinh lại/sửa script đã có một lần theo quy tắc mới.
+
 ## ⭐ Cập nhật 30/11/2026 — batch tự quyết hơn, ít hỏi hơn (ghi đè các mục 4C, 8.1, 8.3 nếu mâu thuẫn)
 
 **Chạy lại mỗi lượt (`config.json` → `plan.rerun_each_run`, bật mặc định):** mỗi lượt batch chạy lại **từ đầu tất cả màn đã `XONG`** ở lượt trước (màn `CHẠY DỞ` vì bị ngắt vẫn chạy tiếp các ca còn thiếu). Tắt (`false`) thì màn `XONG` được bỏ qua, chỉ chạy lại khi có `!` hoặc `| lặp`. Lưu ý Sheet: mỗi lượt chạy lại mà bạn trả lời `y` sẽ ghi thêm một cột Round (Round 1 → 2 → 3…) cho ca có kết quả giống lần trước (không upload lại), nên Round có thể hết cột; chỉ trả lời `y` khi thật sự muốn ghi.

@@ -19,3 +19,4 @@ batch/publish_progress.json
 batch/*.bak*
 batch/.publish.lock
 batch/.watch.lock
+*.bak_regen

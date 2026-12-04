@@ -48,6 +48,14 @@ ACCOUNT_ROLES = {"HIEN": "사용자", "PHONG": "사용자", "QATEST02": "사용�
 def diagnose(note: str, account: str = "", roles: dict = None) -> tuple:
     """(loại, gợi ý) suy từ ghi chú BLOCKED của script. Chỉ là gợi ý để người đọc quyết nhanh, không phải kết luận."""
     n = (note or "").lower()
+    if "spec_pending" in n:
+        return ("Chưa rõ tiêu chí (기준 확인)", "Sheet/Jira/Figma chưa chốt kỳ vọng — chờ PM/BA xác nhận")
+    if "need_data_failed" in n:
+        return ("Dựng dữ liệu tiền điều kiện thất bại", "Script đã thử tự dựng dữ liệu [QA-AI] nhưng lỗi — xem lý do trong note; Claude sẽ thử sửa một lần")
+    if "need_account" in n:
+        return ("Không đăng nhập được tài khoản cần thiết", "Kiểm tra tài khoản trong .env (đăng nhập được không, đủ vai trò không)")
+    if "selector_unknown" in n:
+        return ("Chưa dò được selector", "Claude sẽ dò lại giao diện bằng probe một lần")
     role = (roles or ACCOUNT_ROLES).get((account or "").upper(), "")
     who = (account.upper() + (f" (vai trò {role})" if role else "")) if account else "tài khoản đang dùng"
     if any(k in n for k in ("thiếu quyền", "không mở được /", "bị chuyển về", "không có quyền", "chuyển về /")):
