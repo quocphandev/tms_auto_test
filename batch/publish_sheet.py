@@ -154,7 +154,7 @@ def drive_name(run_dir: str, rel: str) -> str:
 
 
 def evidence_text(files: list, links: dict, run_dir: str = "", preview: bool = True) -> str:
-    """Mỗi file một dòng: '<tên file trên Drive>: <link>'. links = {rel: url}.
+    """Mỗi file một dòng, chỉ ghi link (không ghi tên file). links = {rel: url}.
     preview=True (xem trước): file chưa có link ghi '(sẽ có sau upload)'.
     preview=False (ghi thật): file KHÔNG có link bị bỏ, không bao giờ ghi placeholder vào Sheet."""
     out = []
@@ -162,8 +162,7 @@ def evidence_text(files: list, links: dict, run_dir: str = "", preview: bool = T
         link = links.get(r)
         if not link and not preview:
             continue
-        nm = drive_name(run_dir, r) if run_dir else os.path.basename(r)
-        out.append(nm + ": " + (link or "(sẽ có sau upload)"))
+        out.append(link or "(sẽ có sau upload)")
     return "\n".join(out)
 
 
@@ -175,8 +174,7 @@ def evidence_runs(files: list, links: dict, run_dir: str = "") -> list:
         link = links.get(r)
         if not link:
             continue
-        line = (drive_name(run_dir, r) if run_dir else os.path.basename(r)) + ": " + link
-        n = len(line.encode("utf-16-le")) // 2
+        n = len(link.encode("utf-16-le")) // 2
         runs.append((pos, n, link))
         pos += n + 1  # +1 cho ký tự xuống dòng
     return runs
