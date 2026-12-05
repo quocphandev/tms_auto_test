@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-CODES = ("SPEC_PENDING", "NEED_WRITE_FLAG", "NEED_DATA_FAILED", "NEED_ACCOUNT", "SELECTOR_UNKNOWN")
+CODES = ("SPEC_PENDING", "NEED_WRITE_FLAG", "NEED_DATA_FAILED", "NEED_ACCOUNT", "SELECTOR_UNKNOWN", "FEATURE_MISSING")
 # Từ khoá cho lý do tự do của script cũ. Thứ tự quan trọng: spec chưa chốt xét trước.
 HEUR = [
     ("SPEC_PENDING", r"pending|chờ pm|chưa chốt|chưa rõ|mâu thuẫn|chưa thấy trên figma|chưa vẽ|figma chưa|confirm|기준 확인|spec"),
@@ -39,7 +39,12 @@ def classify(text: str) -> str:
 
 
 def latest_results(root: str, ticket: str) -> str:
-    cands = glob.glob(os.path.join(root, ticket, "evidence", "**", "results.json"), recursive=True)
+    """Ưu tiên report/merged_results.json mới nhất (gộp mọi lượt chạy lại/điều tra của màn); không có thì results.json mới nhất."""
+    base = os.path.join(root, ticket, "evidence")
+    merged = [c for c in glob.glob(os.path.join(base, "runs", "*", "report", "merged_results.json"))]
+    if merged:
+        return max(merged, key=os.path.getmtime)
+    cands = glob.glob(os.path.join(base, "**", "results.json"), recursive=True)
     cands = [c for c in cands if "_superseded" not in c.replace("\\", "/")]
     return max(cands, key=os.path.getmtime) if cands else ""
 
@@ -74,6 +79,7 @@ def main() -> int:
     ap.add_argument("--root", default="screens")
     ap.add_argument("--ticket", default="")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--fail-on-fixable", action="store_true", help="thoát mã 1 nếu còn ca SKIP/BLOCKED không phải SPEC_PENDING (dùng làm cổng kiểm)")
     a = ap.parse_args()
     res = audit(a.root, a.ticket)
     if a.json:
@@ -82,17 +88,19 @@ def main() -> int:
     if not res:
         print(f"Không thấy results.json nào trong {a.root}/HSERP-*/evidence (nhánh này có thể chưa có screens/; thử --root trên nhánh main).")
         return 0
+    fixable_all = 0
     for tk, v in res.items():
         total = sum(v["status"].values())
         print(f"\n{tk}: {v['status']} / {total} ca  ({v['file']})")
         fixable = 0
         for code, tcs in sorted(v["reasons"].items(), key=lambda kv: -len(kv[1])):
-            tag = "giữ (chờ spec)" if code == "SPEC_PENDING" else ("chưa phân loại được" if code == "UNCLASSIFIED" else "GỠ ĐƯỢC")
-            if code not in ("SPEC_PENDING", "UNCLASSIFIED"):
+            tag = "giữ (chờ spec)" if code == "SPEC_PENDING" else ("nên là FAIL, không skip" if code == "FEATURE_MISSING" else ("chưa phân loại được" if code == "UNCLASSIFIED" else "GỠ ĐƯỢC"))
+            if code not in ("SPEC_PENDING", "UNCLASSIFIED", "FEATURE_MISSING"):
                 fixable += len(tcs)
             print(f"  {code:17} {len(tcs):3}  [{tag}]  {', '.join(str(x).replace('TC_', '') for x in tcs[:8])}{' …' if len(tcs) > 8 else ''}")
         print(f"  → còn {fixable} ca SKIP/BLOCKED có thể gỡ")
-    return 0
+        fixable_all += fixable
+    return 1 if (a.fail_on_fixable and fixable_all) else 0
 
 
 if __name__ == "__main__":

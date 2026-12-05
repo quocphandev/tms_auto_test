@@ -98,7 +98,9 @@ def test_plan_account_option_does_not_break_cases(tmp_path):
     assert r["account"] == "HOANGNHAT" and r["cases"] == ["002", "003"] and r["repeat"] == "window"
 
 
-def test_job_for_row_account_wins_over_default():
+def test_job_for_row_account_wins_over_default(tmp_path, monkeypatch):
+    (tmp_path / "s.py").write_text("")
+    monkeypatch.setattr(run_batch, "HERE", str(tmp_path))  # find_job chỉ nhận job có file script thật
     cfg = {"account": "HIEN", "jobs": [{"name": "HSERP-1140", "script": "s.py", "args": [], "results_glob": "g", "enabled": True}]}
     j = run_batch.job_for_row(cfg, {"ticket": "HSERP-1140", "account": "HOANGNHAT"})
     assert j["args"][-2:] == ["--account", "HOANGNHAT"]  # đứng SAU --account mặc định trong lệnh => argparse lấy giá trị này
@@ -112,7 +114,9 @@ def test_effective_account_priority():
     assert run_batch.eff_account(cfg, {"args": ["--account", "TRANG"]}, {"account": "hoangnhat"}) == "HOANGNHAT"
 
 
-def test_command_line_puts_plan_account_last(monkeypatch):
+def test_command_line_puts_plan_account_last(monkeypatch, tmp_path):
+    (tmp_path / "s.py").write_text("")
+    monkeypatch.setattr(run_batch, "HERE", str(tmp_path))
     """run_job ghép: [... --account <mặc định>] + job.args => `--account` của dòng kế hoạch đứng sau cùng."""
     cfg = {"account": "HIEN"}
     job = run_batch.job_for_row({"account": "HIEN", "jobs": [{"name": "HSERP-1140", "script": "s.py", "args": [], "results_glob": "g", "enabled": True}]},

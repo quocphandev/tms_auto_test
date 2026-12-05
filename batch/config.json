@@ -111,6 +111,13 @@
     "auto_approve": true,
     "mcp": {
       "enabled": true
+    },
+    "skip_remediation": {
+      "enabled": true,
+      "max_passes": 2,
+      "max_turns": 120,
+      "timeout_min": 60,
+      "_ghi_chu": "Sau lượt chạy: ca SKIP không phải SPEC_PENDING (Q&A) -> Claude điều tra sâu (dò toàn app, tra Jira, dựng dữ liệu nhiều bước) rồi chạy lại; tối đa max_passes lần/ca. 0/enabled=false = tắt."
     }
   },
   "repair": {

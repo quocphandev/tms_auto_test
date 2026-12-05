@@ -2,7 +2,7 @@
 
 Khác `publish_evidence.py` (batch, theo lần chạy):
 - Drive:  <QA_DRIVE_FOLDER_URL>/<Tên màn hình>/<Test case ID>/<ảnh|video>   (tên màn = `title` trong screens/<ticket>/evidence/testcases.json)
-- Sheet:  Role · Round N (cột Round TRỐNG KẾ TIẾP) · Actual Result · Evidence (link từng ảnh/video) · Note · Executed date · TYPE
+- Sheet:  Round N (cột Round TRỐNG KẾ TIẾP) · Actual Result · Evidence (link từng ảnh/video) · Note · Executed date · TYPE
 - Không ghi đè ô đã có chữ, TRỪ khi Round sau có kết quả KHÁC Round trước (khi đó ghi đè Actual Result/Evidence/Note/Executed date). Ghi RAW (không thành công thức).
 - Executed date = ngày CHẠY (run_at trong results.json), không phải ngày bấm publish.
 - Cột Role/Note/TYPE/Round chưa có trong tab thì bỏ qua cột đó (Actual Result · Evidence · Executed date là bắt buộc).
@@ -265,8 +265,8 @@ def plan_case_writes(rows: list, items: list, tab: str, links: dict | None = Non
         cells = []
         if st in ("PASS", "FAIL"):
             cells.append((head[ri].title() if ri >= 0 else "Round ?", ri, st, rwhy, False))
-        cells += [("Role", opt.get("role", -1), it["role"], "" if "role" in opt else "tab không có cột Role", False),
-                  ("Actual Result", idx[pub.RESULT_COL], result, "", changed),
+        # Role: người dùng yêu cầu KHÔNG ghi (2026-12-05) — cột Role do người test điền tay
+        cells += [("Actual Result", idx[pub.RESULT_COL], result, "", changed),
                   ("Evidence", idx[pub.EVIDENCE_COL], evidence_text(it["files"], links, it["run_dir"], preview), "", changed),
                   ("Note", opt.get("note", -1), it["note"], "" if "note" in opt else "tab không có cột Note", changed),
                   ("Executed date", idx[pub.DATE_COL], it["date"], "", changed),
@@ -456,7 +456,7 @@ def build_offer_text(tab: str, screen: str, r: dict) -> str:
              f"• Drive: `{safe_folder(screen)}/<Test case ID>/` · {r['files_n']} file ảnh/video ({fmt(r['files_bytes'])}) của {len(r['to_upload'])} ca"]
     if r["skip_upload"]:
         lines.append(f"• Không upload lại ({len(r['skip_upload'])} ca): kết quả giống Round trước và Evidence đã có")
-    lines.append(f"• Sheet: tab \"{tab}\" · ghi {r['written']} ô (Round trống kế tiếp · Role · Actual Result · Evidence · Note · Executed date · TYPE)"
+    lines.append(f"• Sheet: tab \"{tab}\" · ghi {r['written']} ô (Round trống kế tiếp · Actual Result · Evidence · Note · Executed date · TYPE)"
                  + (f" · ⚠️ ghi đè {r['overwritten']} ô vì kết quả khác Round trước" if r["overwritten"] else "")
                  + (f" · giữ nguyên {r['kept']} ô đã có chữ" if r["kept"] else ""))
     if r["missing"]:

@@ -98,7 +98,9 @@ def test_offer_y_dua_len_theo_thread_cua_tin_man_xong(nt, monkeypatch, tmp_path)
     o = nt.pubs.find(offer["sig"])
     assert o["ts"] == ts and o["channel"] == "D1" and o["status"] == "pending"
     assert nt.pubs.apply_reply(o, "U1", "U1", "y") == "yes"
+    monkeypatch.setattr(pub.PublishStore.__init__, "__defaults__", (str(tmp_path / "p.json"),))  # process_publish đọc lại kho: trỏ về kho tạm của test, không đọc kho thật
     nt.process_publish()
+    o = nt.pubs.find(offer["sig"])  # kho được đọc lại -> lấy bản ghi mới
     assert o["status"] == "done"
     last, thread = nt.slack.posts[-1]
     assert thread == ts and "Thư mục bằng chứng" in last

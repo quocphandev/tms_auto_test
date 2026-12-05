@@ -57,9 +57,9 @@ def test_khong_ghi_de_o_co_chu():
     r = ["1", "TC_1", "QA cũ", "", "", "", "", "link cũ", "note cũ", "2026.01.01", "UI"]
     p = ps.plan_case_writes(rows_with(r), [item()], "T")
     got = cols(p)
-    assert not any(c.startswith(x) for c in got for x in ("C", "H", "I", "J", "K"))  # Role/Evidence/Note/Date/TYPE giữ
+    assert not any(c.startswith(x) for c in got for x in ("C", "H", "I", "J", "K"))  # Role (không còn ghi từ 2026-12-05)/Evidence/Note/Date/TYPE giữ
     assert "D3" in got  # Round 1 trống thì ghi
-    assert p["kept"] >= 4
+    assert p["kept"] >= 3  # Evidence/Note/Date/TYPE đã có chữ; Role không còn nằm trong danh sách ghi
 
 
 def test_link_tung_file_va_actual_result_chi_cho_fail():

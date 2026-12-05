@@ -12,6 +12,14 @@ Tài liệu liên quan: `docs/CAU_TRUC_THU_MUC.md` (sơ đồ thư mục), `batc
 - **Sửa BLOCKED nhiều lần**: `repair.max_passes`=3, `repair.max_per_case`=3; đếm theo từng ca, lời nhắc kèm lý do lần trước ("thử cách khác"); lỗi y hệt sau khi sửa = không tiến triển → SKIP. Khi `create_data.enabled`, ca "Thiếu dữ liệu test" được sửa (dựng dữ liệu) thay vì SKIP thẳng.
 - **`| sinh lại`** ở dòng kế hoạch: sinh lại/sửa script đã có một lần theo quy tắc mới.
 
+## ⭐ Cập nhật 05/12/2026 — mọi ca đều phải được test, chỉ Q&A / thật sự bất khả mới SKIP
+
+- **Điều tra trước khi skip** (`.claude/commands/tms-new-ticket.md`, `batch/gen_prompt.md`): đọc `screens/_shared/app_map.md` + `fixtures.py` → dò toàn app (sidebar, mọi route, thẻ dashboard, icon/popup) → tra Jira (comment, ticket cùng Epic, ticket upstream) → dựng dữ liệu nhiều bước bằng `R.fixture` + `R.as_account` (được dùng tài khoản test trong `.env` làm người duyệt/nhận). Skip (trừ `SPEC_PENDING`) phải có `investigation` ≥2 hướng.
+- **`FEATURE_MISSING`**: spec có chức năng mà web không có (sau khi dò đủ) → ca viết `auto`, bước thiếu ghi **FAIL** kèm note "chưa có trên web — cần PM xác nhận (기준 확인)" + ảnh. Không skip.
+- **Vòng điều tra sâu tự động** (`run_batch.remediate_skips`, cấu hình `batch/config.json → gen.skip_remediation`, mặc định 2 lượt/ca): sau lượt chạy, ca SKIP không phải `SPEC_PENDING` được Claude điều tra sâu, chuyển thành ca chạy được rồi batch chạy lại đúng các ca đó (chạy trước `repair_blocked`). Ca còn skip sau đủ vòng được liệt kê trong tin Slack.
+- **Kho dùng chung `screens/_shared/`**: `app_map.md` (route, luồng nghiệp vụ, vai trò), `fixtures.py` (builder tái dùng). Claude lúc sinh script được ghi vào đây (và `screens/<ticket>/`).
+- **Kiểm kê**: `python -X utf8 batch/skip_audit.py [--ticket HSERP-NNNN] [--fail-on-fixable]` nay đọc `report/merged_results.json` (gộp mọi lượt), có mã `FEATURE_MISSING`.
+
 ## ⭐ Cập nhật 30/11/2026 — batch tự quyết hơn, ít hỏi hơn (ghi đè các mục 4C, 8.1, 8.3 nếu mâu thuẫn)
 
 **Chạy lại mỗi lượt (`config.json` → `plan.rerun_each_run`, bật mặc định):** mỗi lượt batch chạy lại **từ đầu tất cả màn đã `XONG`** ở lượt trước (màn `CHẠY DỞ` vì bị ngắt vẫn chạy tiếp các ca còn thiếu). Tắt (`false`) thì màn `XONG` được bỏ qua, chỉ chạy lại khi có `!` hoặc `| lặp`. Lưu ý Sheet: mỗi lượt chạy lại mà bạn trả lời `y` sẽ ghi thêm một cột Round (Round 1 → 2 → 3…) cho ca có kết quả giống lần trước (không upload lại), nên Round có thể hết cột; chỉ trả lời `y` khi thật sự muốn ghi.

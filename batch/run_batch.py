@@ -42,6 +42,7 @@ import report_server  # noqa: E402  (link báo cáo bấm được trong Slack, 
 import publish_evidence as pub  # noqa: E402  (hỏi y/n rồi đưa bằng chứng lên Drive + cập nhật Google Sheet)
 import publish_sheet as psheet  # noqa: E402  (đưa bằng chứng theo ca lên Drive + ghi Sheet, dùng chung với /tms-publish)
 import sheet_sync  # noqa: E402  (bước ①: đọc testcase từ Google Sheet -> testcases.json)
+import skip_audit  # noqa: E402  (phân loại lý do SKIP theo mã chuẩn)
 import script_gen  # noqa: E402  (bước ②: Claude chạy ngầm sinh script, hỏi từng ca qua Slack)
 
 # --- phần đã tách ra module riêng (giữ nguyên hành vi; nhập lại để các tên cũ vẫn dùng được: run_batch.log, run_batch.ledger_add, ...) ---
@@ -975,6 +976,55 @@ def note_skips(st: dict, res: dict, ticket: str):
             sk[k] = " ".join((i.get("note") or gen.get(i.get("tc", ""), "") or gen.get(k, "") or "không tự động hoá được").split())[:160]
 
 
+def remediate_skips(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, job: dict, outdir: str, dl):
+    """Ca SKIP (script xếp `manual`) mà KHÔNG phải SPEC_PENDING (Q&A) -> Claude điều tra sâu rồi chuyển thành ca chạy được; chạy lại đúng các ca đó.
+    Tối đa gen.skip_remediation.max_passes lần/ca (mặc định 2); lần sau lý do cũ kèm "đã điều tra N lần" để Claude thử cách khác. Không hỏi Slack.
+    Chỉ SPEC_PENDING hoặc ca đã hết vòng mới còn SKIP (người dùng 2026-12-05: mọi ca đều phải được test trừ Q&A / thật sự bất khả)."""
+    rc = (cfg.get("gen") or {}).get("skip_remediation") or {}
+    passes = int(rc.get("max_passes", 2))
+    if passes <= 0 or res.get("status") != "DONE" or not (cfg.get("gen") or {}).get("enabled") or not rc.get("enabled", True):
+        return
+    g = st.setdefault("gen", {})
+    tries = g.setdefault("skip_n", {})
+    info = read_case_info(os.path.join(HERE, res["results_file"])) if res.get("results_file") else {}
+    sk = st.setdefault("skipped", {})
+    for attempt in range(1, passes + 1):
+        cand = {}
+        for k, v in st["cases"].items():
+            if v not in ("SKIP", "SKIPPED") or k.upper() == "LOGIN" or tries.get(k, 0) >= passes:
+                continue
+            i = info.get(k) or {}
+            why = " ".join(str(i.get("note") or sk.get(k) or "").split())
+            if skip_audit.classify(why) == "SPEC_PENDING":
+                continue  # Q&A: giữ SKIP
+            cand[k] = (info.get(k, {}).get("tc", k), why or "không rõ lý do", tries.get(k, 0))
+        if not cand or (dl and datetime.now() >= dl):
+            break
+        why_map = {tc: why + (f" [đã điều tra {n} lần mà vẫn skip — thử CÁCH KHÁC]" if n else "") for tc, why, n in cand.values()}
+        nt.stage(f"Claude điều tra sâu {len(cand)} ca SKIP (lượt {attempt}/{passes})")
+        gcfg = {**cfg.get("gen", {}), "max_turns": rc.get("max_turns", 120), "timeout_min": rc.get("timeout_min", 60), "turns_per_case": 0}
+        t_rem = time.time()
+        out = script_gen.remediate(ticket, tab, gcfg, g.get("session", ""), why_map, dl.timestamp() if dl else None)
+        g["session"] = out.get("session") or g.get("session", "")
+        _gen_tokens(st, g, out, nt, ticket, "remediate", time.time() - t_rem)
+        for k in cand:
+            tries[k] = tries.get(k, 0) + 1
+        _cases_cache.pop(job["script"], None)
+        todo = sorted(cand)
+        nt.stage(f"chạy lại {len(todo)} ca đã điều tra")
+        res2 = run_job(job, cfg, outdir, dl, ["--cases", ",".join(todo)], tag=f"_dieutra{attempt}")
+        if res2.get("cases"):
+            merge_cases(st, res2["cases"])
+            if res2.get("results_file"):
+                st["runs"] = (st.get("runs", []) + [{"dir": run_dir_from_file(res2["results_file"]), "when": planmod.now_text(),
+                                                     "status": res2["status"], "counts": res2.get("counts", {})}])[-20:]
+                info.update(read_case_info(os.path.join(HERE, res2["results_file"])))
+    left = sorted(k for k, v in st["cases"].items() if v in ("SKIP", "SKIPPED") and k.upper() != "LOGIN"
+                  and skip_audit.classify(" ".join(str((info.get(k) or {}).get("note") or sk.get(k) or "").split())) != "SPEC_PENDING")
+    if left:
+        nt.issue(f"{ticket}: {len(left)} ca vẫn SKIP sau điều tra sâu (không phải Q&A): {', '.join(left[:10])}")
+
+
 def repair_blocked(cfg: dict, nt, ticket: str, tab: str, st: dict, res: dict, job: dict, outdir: str, dl):
     """Ca BLOCKED sau lượt chạy chính thức: Claude sửa MỘT lần (repair.max_passes), chạy lại đúng các ca đó; ca vẫn BLOCKED -> SKIPPED + lý do. Không hỏi Slack.
     Không tốn token vô ích: ca BLOCKED vì thiếu dữ liệu / chưa rõ tiêu chí / thiếu quyền, hoặc đã được sửa ở lượt trước mà vẫn BLOCKED -> SKIP thẳng."""
@@ -1412,6 +1462,7 @@ def orchestrate_plan(cfg: dict, args, outdir: str, deadline: datetime | None, nt
             else:
                 st["status"] = "CHẠY DỞ" if done else "LỖI"
             st["note"] = res["note"] or ("còn thiếu: " + ", ".join(remaining[:15]) if remaining else "")
+        remediate_skips(cfg, nt, t, r["tab"], st, res, job, outdir, dl)
         repair_blocked(cfg, nt, t, r["tab"], st, res, job, outdir, dl)
         note_skips(st, res, t)
         res["plan_status"] = st["status"]

@@ -305,7 +305,9 @@ def wait_for_login(page, timeout_s: int, creds) -> tuple[dict | None, str]:
 #   NEED_DATA_FAILED đã thử dựng dữ liệu tiền điều kiện (fixture) nhưng hỏng
 #   NEED_ACCOUNT     cần tài khoản/vai trò mà không đăng nhập được
 #   SELECTOR_UNKNOWN chưa dò được selector/DOM
-REASON_CODES = ("SPEC_PENDING", "NEED_WRITE_FLAG", "NEED_DATA_FAILED", "NEED_ACCOUNT", "SELECTOR_UNKNOWN")
+#   FEATURE_MISSING  spec nói có chức năng, đã dò kỹ (menu/icon/hover/popup/route khác) mà web không có -> KHÔNG skip: ca ghi FAIL kèm note
+#                    "chưa có trên web — cần PM xác nhận (기준 확인)" + ảnh nơi đã tìm (người dùng chốt 2026-12-05)
+REASON_CODES = ("SPEC_PENDING", "NEED_WRITE_FLAG", "NEED_DATA_FAILED", "NEED_ACCOUNT", "SELECTOR_UNKNOWN", "FEATURE_MISSING")
 
 
 class FixtureError(Exception):
